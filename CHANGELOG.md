@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (editing and diffs)
+- **Edit** on every result: the final prompt and negative open in an editor where the lint, counts and warnings update as you type. *Copy prompt*, *Save*, render review and the next request all use the edited version, and the next request tells Claude the prompt was edited by hand. *Back to Claude's version* undoes it.
+- **Weight keys** for tag and hybrid models, as in A1111: *Weight +* / *Weight −* (or Ctrl+↑ / Ctrl+↓) move the weight of the tag at the cursor by 0.1; at 1.0 the brackets go.
+- **What the critic changed**: on a corrected prompt, the tags or words the critic removed and added are listed; an edited prompt shows *Your edits* the same way.
+
 ### Added (render fidelity)
 - *Review render* now also gets the user's request and checks each thing it states (subject, action, props, place, time, light, named effects) in the rendered image: shown, reduced or hidden, or missing. The review shows a fidelity score and names what is missing.
 - The Test view has a *Render fidelity* panel: per model, the number of reviewed renders, the average fidelity, how many showed everything, and what goes missing more than once. This is measured on real renders; the prompt test below it measures only the prompt text.
