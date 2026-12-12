@@ -34,6 +34,35 @@ test.describe('service worker', () => {
   });
 });
 
+test.describe('security policy', () => {
+  test('the web app has a strict policy that blocks nothing it uses', async ({ page }) => {
+    const blocked = [];
+    page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) blocked.push(m.text()); });
+    const app = await openWeb(page);
+    const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).toContain("connect-src 'self' https://api.anthropic.com");
+    expect(policy).not.toContain('unsafe-eval');
+    await send(page, 'A courier eating noodles in the rain', 1);
+    expect(compiles(app.calls).length).toBeGreaterThan(0);
+    // Fonts come from this site, not a third party.
+    expect(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => f.family.replace(/["']/g, '') === 'Inter' && f.status === 'loaded'); })).toBe(true);
+    expect(blocked).toEqual([]);
+  });
+
+  test('a script from another site is refused', async ({ page }) => {
+    await openWeb(page);
+    const verdict = await page.evaluate(() => new Promise((done) => {
+      document.addEventListener('securitypolicyviolation', (e) => done(e.violatedDirective), { once: true });
+      const s = document.createElement('script');
+      s.src = 'https://example.com/x.js';
+      s.onload = () => done('loaded');
+      document.head.append(s);
+    }));
+    expect(verdict).toMatch(/^script-src/);
+  });
+});
+
 for (const kind of ['web', 'artifact']) {
   test.describe(`${kind} · keyboard and screen readers`, () => {
     test('every control has a name on every view', async ({ page }) => {

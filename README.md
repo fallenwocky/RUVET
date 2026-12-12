@@ -99,7 +99,7 @@ Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z
 ## Cost and privacy
 
 - A full pipeline run is two Claude calls per target model (compile and critic); turn off *critic + auto-fix* to make it one. Render reviews and *Spark* are one call each. The web app shows the tokens each result used.
-- Chats, library, kit, memory and settings stay in your browser. The web app sends your API key only to `api.anthropic.com`; backups never include it. The artifact version uses the viewer's own Claude account and stores nothing outside their browser.
+- Chats, library, kit, memory and settings stay in your browser. The web app sends your API key only to `api.anthropic.com`; backups never include it. Its security policy lets the page load scripts only from its own site and talk only to that site and `api.anthropic.com`, and its fonts are served from the site too. The artifact version uses the viewer's own Claude account and stores nothing outside their browser.
 
 ## Development
 

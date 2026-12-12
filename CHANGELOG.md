@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Security (web app)
+- The web app now carries a Content-Security-Policy: scripts only from the site itself, no eval, network calls only to the site and api.anthropic.com. A script injected from elsewhere cannot run or send the stored API key anywhere.
+- Fonts (Inter, Space Grotesk, JetBrains Mono, latin and latin-ext) are served from `docs/fonts/` instead of Google Fonts, so the app makes no third-party requests and keeps its fonts offline. The artifact still loads them from Google Fonts, as claude.ai decides its own policy.
+
 ### Changed (prompt fidelity, from the first real renders)
 - The first real runs dropped things the user had asked for: a courier "eating instant noodles" became a figure seen from behind holding a cup, an audit deleted the sunbeams the prompt asked for and added a stream. The core prompt now treats every element the user states as kept and visible; a risk fix or a banned-effect rule can no longer remove one, a back view has to be earned by the concept, and an audit adds nothing the original did not contain.
 - The critic now receives the user's request and checks the prompt against it first (missing, replaced, reduced or hidden elements).
