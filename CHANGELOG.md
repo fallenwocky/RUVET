@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Hosting
+- The README explains how to publish the web app on GitHub Pages (or any static HTTPS host) instead of running a local server, and why a file opened from disk does not work. A test now loads the app from a sub-path the way GitHub Pages serves it and checks that no file points at the site root.
+- CI also runs once a week and can be started by hand.
+
+### Docs
+- `COMPARISON.md`: RUVET. against TIPO, the Danbooru tag upsampler, tag autocomplete, prompt-all-in-one, dynamic prompts, Fooocus expansion, LLM prompt nodes, DSG and Idea2Img, and what RUVET. takes from each.
+
 ### Added (render fidelity)
 - *Review render* now also gets the user's request and checks each thing it states (subject, action, props, place, time, light, named effects) in the rendered image: shown, reduced or hidden, or missing. The review shows a fidelity score and names what is missing.
 - The Test view has a *Render fidelity* panel: per model, the number of reviewed renders, the average fidelity, how many showed everything, and what goes missing more than once. This is measured on real renders; the prompt test below it measures only the prompt text.
