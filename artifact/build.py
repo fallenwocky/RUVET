@@ -2,7 +2,7 @@
 """Assemble artifact/ruvet.html, the single file published as a Claude artifact.
 
 It is the same app as docs/: the markup between the app:start / app:end markers of docs/index.html,
-docs/styles.css, docs/app.js, the prompts under docs/prompts/, and artifact/backend.js in place of
+docs/styles.css, docs/app.js, the prompts under docs/prompts/, the lists under docs/data/, and artifact/backend.js in place of
 docs/backend-api.js.
 """
 from pathlib import Path
@@ -23,6 +23,10 @@ prompts = "\n".join(
     f'<script type="text/plain" id="p-{p.stem}">\n{inline(read(p), p.name)}</script>'
     for p in sorted((docs / "prompts" / "sapphire").glob("*.txt"))
 )
+data = "\n".join(
+    f'<script type="text/plain" id="d-{p.stem}">\n{inline(read(p), p.name)}</script>'
+    for p in sorted((docs / "data").glob("*.txt"))
+)
 out = f"""<title>RUVET.</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono&display=swap">
@@ -30,6 +34,7 @@ out = f"""<title>RUVET.</title>
 {read(docs / "styles.css")}</style>
 {body}
 {prompts}
+{data}
 <script>
 document.body.dataset.view = "studio";
 {inline(read(docs / "app.js"), "app.js")}

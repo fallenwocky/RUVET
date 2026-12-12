@@ -33,6 +33,7 @@
     costNote: 'Calls draw on your own Claude usage; token counts are not available in this version.',
     needs: () => (off ? 'Claude cannot be reached in this view. Open the page while signed in to claude.ai' : null),
     loadPart: async (name) => document.getElementById('p-' + name).textContent.trim(),
+    loadData: async (name) => document.getElementById('d-' + name).textContent,
     async ask({ cfg, system, turns, onText, signal, quick }) {
       const sample = await samplePromise;
       if (!sample) { off = true; throw { code: 'capability_disabled' }; }

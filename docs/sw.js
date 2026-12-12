@@ -1,9 +1,9 @@
 // App-shell cache: the app opens offline; API calls always go to the network.
-const CACHE = 'ruvet-v8';
+const CACHE = 'ruvet-v9';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'backend-api.js', 'vendor/anthropic.js', 'manifest.webmanifest',
   'fonts/fonts.css', 'fonts/OFL.txt', ...['inter', 'space-grotesk', 'jetbrains-mono'].flatMap((f) => [`fonts/${f}-latin.woff2`, `fonts/${f}-latin-ext.woff2`]),
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'data/danbooru-tags.txt',
   ...['core', 'description', 'booru_shared', 'tag', 'hybrid', 'critic'].map((n) => `prompts/sapphire/${n}.txt`),
 ];
 

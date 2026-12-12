@@ -30,6 +30,11 @@ window.RUVET_START({
     }
     return prompts.get(name);
   },
+  async loadData(name) {
+    const r = await fetch(`data/${name}.txt`);
+    if (!r.ok) throw new Error(`Could not load the data file: ${name}`);
+    return r.text();
+  },
   async ask({ cfg, system, turns, onText, signal, quick }) {
     const client = new Anthropic({ apiKey: cfg.apiKey, dangerouslyAllowBrowser: true });
     const messages = turns.map((t) => {

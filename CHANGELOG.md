@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added (tag check)
+- The lint checks tag and hybrid prompts against a bundled list of about 14,000 Danbooru tags (general and meta tags with 250+ posts, from the a1111-sd-webui-tagcomplete tag file). It names aliases the model never learned as captions (*longhair → long hair*), likely misspellings with the nearest real tag (*blonde hiar → blonde hair*), and, once, any other tag it does not know (names, artists and series are not in the list, so this is a note, not a warning). Character names and LoRA triggers from the kit are skipped. The list loads on first use (about 260 KB, cached offline) and earlier results are re-checked when it arrives. `tools/build_tags.py` rebuilds it.
+
 ### Added (editing and diffs)
 - **Edit** on every result: the final prompt and negative open in an editor where the lint, counts and warnings update as you type. *Copy prompt*, *Save*, render review and the next request all use the edited version, and the next request tells Claude the prompt was edited by hand. *Back to Claude's version* undoes it.
 - **Weight keys** for tag and hybrid models, as in A1111: *Weight +* / *Weight −* (or Ctrl+↑ / Ctrl+↓) move the weight of the tag at the cursor by 0.1; at 1.0 the brackets go.
