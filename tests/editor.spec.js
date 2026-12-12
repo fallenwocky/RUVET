@@ -18,6 +18,51 @@ for (const kind of ['web', 'artifact']) {
       app = await open(kind, page);
     });
 
+    test('the editor saves with Ctrl+Enter and cancels with Escape', async ({ page }) => {
+      await onlyTarget(page, 'illustrious');
+      await send(page, 'An old repairman fixing a carousel', 1);
+      // Rendering comes after copying: its actions sit in their own row.
+      await expect(page.locator('.actions.after [data-act="review"]')).toBeVisible();
+      await expect(page.locator('.actions.after [data-act="worked"]')).toHaveAttribute('aria-pressed', 'false');
+      await page.click('[data-act="edit"]');
+      await page.locator('#edPos').fill(`${TAG_FIXED}, rain`);
+      await page.locator('#edPos').press('Escape');
+      await expect(page.locator('#edPos')).toHaveCount(0);
+      await expect(page.locator('.final')).not.toContainText('rain');
+      await page.click('[data-act="edit"]');
+      await page.locator('#edPos').fill(`${TAG_FIXED}, rain`);
+      await page.locator('#edPos').press('Control+Enter');
+      await expect(page.locator('#edPos')).toHaveCount(0);
+      await expect(page.locator('.final')).toContainText('edited by you');
+      await expect(page.locator('.final')).toContainText('rain');
+    });
+
+    test('the editor completes Danbooru tags as you type', async ({ page }) => {
+      await onlyTarget(page, 'illustrious');
+      await send(page, 'An old repairman fixing a carousel', 1);
+      await page.evaluate(() => window.RUVET_TEST.tagsReady());
+      await page.click('[data-act="edit"]');
+      const pos = page.locator('#edPos');
+      // End would only reach the end of the wrapped line; put the caret at the end of the text.
+      await pos.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+      await pos.pressSequentially(', blonde h');
+      await expect(page.locator('#edSug [data-act="sug"]').first()).toHaveText('blonde hair');
+      await page.locator('#edSug [data-tag="blonde hair"]').click();
+      await expect(pos).toHaveValue(`${TAG_FIXED}, blonde hair, `);
+      // Inside a weight, the weight stays; an alias offers the tag the model learned; Tab takes the first one.
+      await pos.fill('(blonde h:1.2), 1girl');
+      await pos.evaluate((el) => { el.setSelectionRange(9, 9); el.dispatchEvent(new Event('input', { bubbles: true })); });
+      await page.locator('#edSug [data-tag="blonde hair"]').click();
+      await expect(pos).toHaveValue('(blonde hair:1.2), 1girl');
+      await pos.fill('1girl, longh');
+      await expect(page.locator('#edSug [data-act="sug"]').first()).toHaveText('long hair');
+      await pos.press('Tab');
+      await expect(pos).toHaveValue('1girl, long hair, ');
+      await expect(pos).toBeFocused();
+      await page.click('[data-act="edsave"]');
+      await expect(page.locator('.final pre').first()).toHaveText('1girl, long hair');
+    });
+
     test('the critic\'s fix shows what it removed', async ({ page }) => {
       await onlyTarget(page, 'illustrious');
       await send(page, 'An old repairman fixing a carousel', 1);
