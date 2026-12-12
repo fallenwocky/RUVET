@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (editing and diffs)
+- **Edit** on every result: the final prompt and negative open in an editor where the lint, counts and warnings update as you type. *Copy prompt*, *Save*, render review and the next request all use the edited version, and the next request tells Claude the prompt was edited by hand. *Back to Claude's version* undoes it.
+- **Weight keys** for tag and hybrid models, as in A1111: *Weight +* / *Weight −* (or Ctrl+↑ / Ctrl+↓) move the weight of the tag at the cursor by 0.1; at 1.0 the brackets go.
+- **What the critic changed**: on a corrected prompt, the tags or words the critic removed and added are listed; an edited prompt shows *Your edits* the same way.
+
 ### Hosting
 - The README explains how to publish the web app on GitHub Pages (or any static HTTPS host) instead of running a local server, and why a file opened from disk does not work. A test now loads the app from a sub-path the way GitHub Pages serves it and checks that no file points at the site root.
 - CI also runs once a week and can be started by hand.

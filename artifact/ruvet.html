@@ -75,6 +75,20 @@ label.btn { display: inline-flex; align-items: center; }
 .final h4, .sec h4 { font: 600 13px var(--body); margin: 8px 0 4px; }
 details.sec { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 2px; }
 details.sec > summary { cursor: pointer; font-size: 12.5px; color: var(--dim); padding: 8px 0; list-style-position: inside; }
+.editor { border: 1px solid var(--accent); border-radius: 12px; padding: 4px 12px 12px; margin: 8px 0; background: var(--bg); }
+.editor h4 { font: 600 13px var(--body); margin: 8px 0 2px; } .editor h4 small { font-weight: 400; color: var(--dim); margin-left: 6px; }
+.editor .elbl { display: block; font-size: 12px; color: var(--dim); margin: 10px 0 4px; }
+.editor textarea.edit { display: block; width: 100%; box-sizing: border-box; font: 13px/1.5 var(--mono); color: var(--text); background: var(--code); border: 1px solid var(--line); border-left: 3px solid var(--pos); border-radius: 10px; padding: 10px 12px; resize: vertical; }
+.editor textarea.edit.neg { border-left-color: var(--neg); }
+@media (max-width: 699px) { .editor textarea.edit { font-size: 16px; } }
+.wrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0 0; } .wrow small { color: var(--dim); font-size: 12px; }
+#edLint { margin-top: 10px; }
+.diff { font: 12.5px/1.7 var(--mono); margin: 2px 0 6px; overflow-wrap: anywhere; }
+.diff.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.diff del, .diff ins { border-radius: 5px; padding: 0 4px; text-decoration: none; }
+.diff del { color: var(--neg); background: color-mix(in srgb, var(--neg) 12%, transparent); text-decoration: line-through; }
+.diff ins { color: var(--pos); background: color-mix(in srgb, var(--pos) 14%, transparent); }
+.diff.tags del::before { content: "− "; } .diff.tags ins::before { content: "+ "; }
 .lint { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
 .lint li { padding: 3px 0 3px 16px; position: relative; }
 .lint li::before { content: ""; position: absolute; left: 2px; top: 11px; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }
@@ -818,6 +832,7 @@ function cleanOut(o) {
     const c = out.critic = { text: o.critic.text.slice(0, 200000), verdict: pick(o.critic.verdict, ['PASS', 'FIX', 'REJECT'], '') };
     if (typeof o.critic.pos === 'string' && o.critic.pos.trim()) { c.pos = o.critic.pos.slice(0, 20000); if (typeof o.critic.neg === 'string') c.neg = o.critic.neg.slice(0, 20000); }
   }
+  if (out.done && isObj(o.edit) && typeof o.edit.pos === 'string' && o.edit.pos.trim()) out.edit = { pos: o.edit.pos.slice(0, 20000), neg: str(o.edit.neg, 20000) };
   if (isObj(o.review) && o.review.pending !== true) {
     const image = cleanImage(o.review.image);
     if (image) out.review = { image, verdict: pick(o.review.verdict, ['worked', 'failed'], 'failed'), issues: arr(o.review.issues).filter((x) => ISSUES.includes(x)), kept: strs(o.review.kept, 100, 3), note: str(o.review.note, 240), elements: cleanElements(o.review.elements) };
@@ -912,6 +927,8 @@ const newChat = () => ({ id: uid(), title: '', updated: Date.now(), runs: [], sy
 let chat = newChat();
 let pendingImage = null; // { media_type, data }
 let ctl = null, running = false, startedAt = 0, caps = { images: false };
+// The one prompt being edited by hand: { run, target, draft: { pos, neg }, field }.
+let editing = null;
 // What the backend can do (images or not) is known once it has started; anything that depends on it waits for this.
 const capsReady = Promise.resolve().then(() => backend.init()).then((c) => { caps = c ?? caps; return c; }, () => caps);
 const armed = new Set(); // two-tap confirmations
@@ -977,11 +994,57 @@ function extractBlocks(text) {
   const b = parseMd(text).blocks;
   return { pos: b.filter((x) => x.kind === 'pos').map((x) => x.text), neg: b.filter((x) => x.kind === 'neg').map((x) => x.text) };
 }
-// The prompt a result ends on: the critic's corrected blocks when it asked for a fix, otherwise the compiler's.
-function finalBlocks(out) {
+// The prompt Claude ended on: the critic's corrected blocks when it asked for a fix, otherwise the compiler's.
+function baseBlocks(out) {
   const b = extractBlocks(out.text);
   if (out.critic?.pos) return { pos: out.critic.pos, neg: out.critic.neg ?? b.neg[0] ?? '', fixed: true, count: 1 };
   return { pos: b.pos[0] ?? '', neg: b.neg[0] ?? '', fixed: false, count: b.pos.length };
+}
+// The prompt a result ends on: the user's own edit when there is one, otherwise Claude's.
+function finalBlocks(out) {
+  const b = baseBlocks(out);
+  return out.edit?.pos ? { ...b, pos: out.edit.pos, neg: out.edit.neg, edited: true, count: 1 } : b;
+}
+
+// ---------- diff and editing: what changed between two versions of a prompt, and A1111-style weight keys ----------
+const tokensOf = (text, target) => (targetInfo(target).pack === 'DESCRIPTION' ? text.split(/\s+/) : text.split(',').map((t) => t.trim())).filter(Boolean);
+const tokenKey = (t) => t.toLowerCase().replace(/\s+/g, ' ');
+// Longest common subsequence over tokens; null when the two are too long to compare cheaply.
+function diffTokens(a, b) {
+  const n = a.length, m = b.length;
+  if (n * m > 250000) return null;
+  const ka = a.map(tokenKey), kb = b.map(tokenKey), L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = ka[i] === kb[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const ops = []; let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (ka[i] === kb[j]) { ops.push(['=', b[j]]); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) ops.push(['-', a[i++]]);
+    else ops.push(['+', b[j++]]);
+  }
+  while (i < n) ops.push(['-', a[i++]]);
+  while (j < m) ops.push(['+', b[j++]]);
+  return ops;
+}
+function changeHTML(before, after, target, label) {
+  const ops = diffTokens(tokensOf(before, target), tokensOf(after, target));
+  if (!ops) return '';
+  const del = ops.filter((o) => o[0] === '-').length, ins = ops.filter((o) => o[0] === '+').length;
+  if (!del && !ins) return '';
+  const mark = ([op, t]) => (op === '=' ? esc(t) : op === '-' ? `<del>${esc(t)}</del>` : `<ins>${esc(t)}</ins>`);
+  const body = targetInfo(target).pack === 'DESCRIPTION' ? `<p class="diff words">${ops.map(mark).join(' ')}</p>` : `<p class="diff tags">${ops.filter((o) => o[0] !== '=').map(mark).join('')}</p>`;
+  return `<details class="sec diffsec"><summary>${label} — ${del} removed, ${ins} added</summary>${body}</details>`;
+}
+// A1111's Ctrl+↑ / Ctrl+↓: the comma-separated tag at the cursor gets its weight moved by `delta`; at 1.0 the brackets go.
+function nudgeWeight(text, at, delta) {
+  let s = text.lastIndexOf(',', Math.max(0, at - 1)) + 1, e = text.indexOf(',', at);
+  if (e < 0) e = text.length;
+  while (s < e && /\s/.test(text[s])) s++;
+  while (e > s && /\s/.test(text[e - 1])) e--;
+  if (e <= s) return null;
+  const tag = text.slice(s, e), m = tag.match(/^\((.+):(\d+(?:\.\d+)?)\)$/) ?? tag.match(/^\(([^():]+)\)$/);
+  const name = m ? m[1] : tag, w = Math.min(2, Math.max(0, Math.round(((m?.[2] !== undefined ? +m[2] : m ? 1.1 : 1) + delta) * 100) / 100));
+  const next = Math.abs(w - 1) < 1e-9 ? name : `(${name}:${w})`;
+  return { text: text.slice(0, s) + next + text.slice(e), start: s, end: s + next.length };
 }
 
 // ---------- lint: deterministic checks against the target pack's syntax ----------
@@ -1080,7 +1143,7 @@ function lint(target, pos, neg, meta) {
 
 window.RUVET_LINT = lint; // exposed for tests
 // Internals for the fuzz tests; nothing in the app reads this.
-window.RUVET_TEST = { verdictOf, parseMd, extractBlocks, parseJSON, lint, oneLine, esc, cleanChat, cleanPrefs, cleanMemory, cleanKit, cleanLibrary, memoryBlock: (t) => memoryBlock(t), splitPasted: (t) => splitPasted(t), readPngPrompt: (f) => readPngPrompt(f), restoreData: (d) => restoreData(d), openChat: (id) => openChat(id), setView: (v) => setView(v), state: () => ({ chat, memory, library, kit, prefs }) };
+window.RUVET_TEST = { verdictOf, diffTokens, nudgeWeight, parseMd, extractBlocks, parseJSON, lint, oneLine, esc, cleanChat, cleanPrefs, cleanMemory, cleanKit, cleanLibrary, memoryBlock: (t) => memoryBlock(t), splitPasted: (t) => splitPasted(t), readPngPrompt: (f) => readPngPrompt(f), restoreData: (d) => restoreData(d), openChat: (id) => openChat(id), setView: (v) => setView(v), state: () => ({ chat, memory, library, kit, prefs }) };
 
 // ---------- memory: what earlier sessions taught, frozen into each chat when it starts ----------
 function memoryBlock(target) {
@@ -1140,8 +1203,9 @@ function compose(text, meta, target, hasImage, notes) {
 function notesFor(target) {
   const notes = [];
   const prev = [...chat.runs].reverse().find((r) => r.outs[target]?.done);
-  const c = prev?.outs[target].critic;
-  if (c?.pos) notes.push(`an auditor corrected the previous output; its current version is — positive: ${c.pos.replace(/\s+/g, ' ')}${c.neg ? ` — negative: ${c.neg.replace(/\s+/g, ' ')}` : ''}`);
+  const c = prev?.outs[target].critic, ed = prev?.outs[target].edit;
+  if (ed) notes.push(`the user edited the previous output by hand; its current version is — positive: ${ed.pos.replace(/\s+/g, ' ')}${ed.neg ? ` — negative: ${ed.neg.replace(/\s+/g, ' ')}` : ''}`);
+  else if (c?.pos) notes.push(`an auditor corrected the previous output; its current version is — positive: ${c.pos.replace(/\s+/g, ' ')}${c.neg ? ` — negative: ${c.neg.replace(/\s+/g, ' ')}` : ''}`);
   for (const f of chat.fb?.[target] ?? []) notes.push(f);
   return notes;
 }
@@ -1351,8 +1415,15 @@ function outHTML(run, target) {
     // On a phone the full action row sits below a long report; the two actions used most also sit here, by the prompt.
     if (done) h.push('<div class="quick"><button class="btn primary" data-act="qcopy">Copy prompt</button><label class="btn" for="reviewFile" role="button" tabindex="0" data-act="qreview"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>Review render</label></div>');
   }
-  if (b.fixed) h.push(`<div class="final"><h4>Final prompt — corrected by the critic</h4>${codeBlock(b.pos, 'pos')}${b.neg ? codeBlock(b.neg, 'neg') : ''}</div>`);
-  h.push(b.fixed ? `<details class="sec"><summary>Original report</summary><div class="md">${md(out.text)}</div></details>` : `<div class="md">${md(out.text)}</div>`);
+  const showFinal = b.fixed || b.edited;
+  if (editing?.run === run && editing.target === target) h.push(editorHTML(run, target, out));
+  else if (showFinal) {
+    const base = baseBlocks(out);
+    h.push(`<div class="final"><h4>${b.edited ? 'Final prompt — edited by you' : 'Final prompt — corrected by the critic'}</h4>${codeBlock(b.pos, 'pos')}${b.neg ? codeBlock(b.neg, 'neg') : ''}`
+      + (b.fixed ? changeHTML(extractBlocks(out.text).pos[0] ?? '', base.pos, target, 'What the critic changed') : '')
+      + (b.edited ? changeHTML(base.pos, b.pos, target, 'Your edits') : '') + '</div>');
+  }
+  h.push(showFinal ? `<details class="sec"><summary>Original report</summary><div class="md">${md(out.text)}</div></details>` : `<div class="md">${md(out.text)}</div>`);
   if (out.critic?.text) h.push(`<details class="sec"${out.critic.pending ? ' open' : ''}><summary>Critic findings${out.critic.verdict ? ` — ${esc(out.critic.verdict)}` : ''}</summary><div class="md">${md(out.critic.text)}</div></details>`);
   if (out.lint?.items.length) h.push(`<details class="sec" open><summary>Lint</summary><ul class="lint">${out.lint.items.map((i) => `<li class="${esc(i.lv)}">${esc(i.m)}</li>`).join('')}</ul>${done && out.lint.items.some((i) => i.lv !== 'info') ? '<div class="actions"><button class="btn" data-act="fixlint">Fix these findings</button></div>' : ''}</details>`);
   if (out.review) {
@@ -1366,6 +1437,7 @@ function outHTML(run, target) {
   if (out.note) h.push(`<div class="note">${esc(out.note)}</div>`);
   if (done && b.pos) {
     h.push(`<div class="actions"><button class="btn primary" data-act="copyp">Copy prompt</button>${b.neg ? '<button class="btn" data-act="copyn">Copy negative</button>' : ''}`
+      + (b.count > 1 ? '' : '<button class="btn" data-act="edit">Edit</button>')
       + `<button class="btn" data-act="save">Save</button>`
       + (out.done && !out.critic ? '<button class="btn" data-act="critic">Run critic</button>' : '')
       + '<label class="btn" for="reviewFile" role="button" tabindex="0" data-act="review">Review render</label>'
@@ -1394,6 +1466,21 @@ function fidelityHTML(elements) {
   const miss = elements.filter((e) => e.shown === 'no').map((e) => e.what), part = elements.filter((e) => e.shown === 'partly').map((e) => e.what);
   return `<p class="fid"><span class="pill ${f.score >= 90 ? 'good' : f.score >= 60 ? 'mid' : 'bad'}">fidelity ${f.score}%</span> ${f.yes} of ${f.n} things you asked for are shown as asked</p>`
     + (miss.length ? `<p><strong>Missing:</strong> ${esc(miss.join(', '))}</p>` : '') + (part.length ? `<p><strong>Reduced or hidden:</strong> ${esc(part.join(', '))}</p>` : '');
+}
+function editLintHTML(target, d, meta) {
+  if (!d.pos.trim()) return '<ul class="lint"><li class="error">The positive prompt is empty</li></ul>';
+  const L = lint(target, d.pos, d.neg, meta), errs = L.items.filter((i) => i.lv === 'error').length, warns = L.items.filter((i) => i.lv === 'warn').length;
+  return `<div class="sum"><span class="pill">${esc(L.count)}</span><span class="pill ${errs ? 'bad' : warns ? 'mid' : 'good'}">${errs ? `${errs} error${errs > 1 ? 's' : ''}` : warns ? `${warns} warning${warns > 1 ? 's' : ''}` : 'lint clean'}</span></div>`
+    + (L.items.length ? `<ul class="lint">${L.items.map((i) => `<li class="${esc(i.lv)}">${esc(i.m)}</li>`).join('')}</ul>` : '');
+}
+function editorHTML(run, target, out) {
+  const d = editing.draft, tagged = targetInfo(target).pack !== 'DESCRIPTION';
+  return `<div class="editor"><h4>Edit the prompt <small>the lint updates as you type</small></h4>`
+    + `<label class="elbl" for="edPos">Positive</label><textarea id="edPos" class="edit pos" rows="5" spellcheck="false" autocomplete="off">${esc(d.pos)}</textarea>`
+    + (tagged ? '<div class="wrow"><button class="btn" data-act="wdown" aria-label="Lower the weight of the tag at the cursor">Weight −</button><button class="btn" data-act="wup" aria-label="Raise the weight of the tag at the cursor">Weight +</button><small>on the tag at the cursor · Ctrl+↑ / Ctrl+↓ on a keyboard</small></div>' : '')
+    + `<label class="elbl" for="edNeg">Negative</label><textarea id="edNeg" class="edit neg" rows="2" spellcheck="false" autocomplete="off">${esc(d.neg)}</textarea>`
+    + `<div id="edLint" aria-live="polite">${editLintHTML(target, d, run.meta)}</div>`
+    + `<div class="actions"><button class="btn primary" data-act="edsave">Save edits</button><button class="btn" data-act="edcancel">Cancel</button>${out.edit ? '<button class="btn" data-act="edreset">Back to Claude\'s version</button>' : ''}</div></div>`;
 }
 function renderThread() {
   dirty.clear(); // a full render supersedes any queued repaint, which would otherwise replace a card the user has just focused
@@ -1898,7 +1985,26 @@ document.addEventListener('click', (e) => {
   let neg = block.nextElementSibling; while (neg && !neg.classList?.contains('neg')) neg = neg.classList?.contains('pos') ? null : neg.nextElementSibling;
   saveToLibrary(code.textContent, neg?.querySelector('code').textContent ?? '', run, run ? (run.meta.targets.includes(run.tab) ? run.tab : run.meta.targets[0]) : prefs.targets[0]);
 });
+// The editor updates its lint in place: repainting the card would replace the field being typed in.
+function editInput() {
+  if (!editing) return;
+  editing.draft = { pos: $('edPos').value, neg: $('edNeg').value };
+  $('edLint').innerHTML = editLintHTML(editing.target, editing.draft, editing.run.meta);
+}
+function editNudge(delta) {
+  const el = $(editing?.field === 'neg' ? 'edNeg' : 'edPos'); if (!el) return;
+  const r = nudgeWeight(el.value, el.selectionStart, delta);
+  if (!r) return toast('Put the cursor on a tag first');
+  el.value = r.text; el.focus(); el.setSelectionRange(r.start, r.end); editInput();
+}
+thread.addEventListener('focusin', (e) => { if (editing && (e.target.id === 'edPos' || e.target.id === 'edNeg')) editing.field = e.target.id === 'edNeg' ? 'neg' : 'pos'; });
+thread.addEventListener('keydown', (e) => {
+  if ((e.target.id !== 'edPos' && e.target.id !== 'edNeg') || !(e.ctrlKey || e.metaKey) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  if (targetInfo(editing.target).pack === 'DESCRIPTION') return;
+  e.preventDefault(); editing.field = e.target.id === 'edNeg' ? 'neg' : 'pos'; editNudge(e.key === 'ArrowUp' ? 0.1 : -0.1);
+});
 thread.addEventListener('input', (e) => {
+  if (e.target.id === 'edPos' || e.target.id === 'edNeg') return editInput();
   if (e.target.id !== 'fbNote') return;
   const run = chat.runs[e.target.closest('.run').dataset.i]; (run.fbDraft ??= { issues: [] }).note = e.target.value;
 });
@@ -1922,6 +2028,21 @@ thread.addEventListener('click', (e) => {
     if (isObj(hints) && !hints.review) { store.set('ruvet.hints', { ...hints, review: true }); setTimeout(() => toast('Copied. After you render it, tap Review render to have Claude check the image.', 7000), 1300); }
   }
   else if (act === 'copyn') copyText(b.neg);
+  else if (act === 'edit') {
+    if (running) return toast('Wait for the run to finish');
+    const was = editing?.run; editing = { run, target, draft: { pos: b.pos, neg: b.neg }, field: 'pos' };
+    if (was && was !== run) paint(was);
+    paint(run); requestAnimationFrame(() => requestAnimationFrame(() => $('edPos')?.focus()));
+  }
+  else if (act === 'wup' || act === 'wdown') editNudge(act === 'wup' ? 0.1 : -0.1);
+  else if (act === 'edcancel') { editing = null; paint(run); }
+  else if (act === 'edsave' || act === 'edreset') {
+    const base = baseBlocks(out), d = act === 'edreset' ? base : { pos: $('edPos').value.trim(), neg: $('edNeg').value.trim() };
+    if (!d.pos) return toast('The positive prompt cannot be empty');
+    if (d.pos === base.pos && d.neg === base.neg) delete out.edit; else out.edit = { pos: d.pos, neg: d.neg };
+    const f = finalBlocks(out); out.lint = lint(target, f.pos, f.neg, run.meta);
+    editing = null; paint(run); saveChat(); toast(out.edit ? 'Edits saved — Copy prompt uses them' : 'Back to Claude\'s version');
+  }
   else if (act === 'copyall') copyText(out.text);
   else if (act === 'save') saveToLibrary(b.pos, b.neg, run, target);
   else if (act === 'critic') runCritic(run, target);
