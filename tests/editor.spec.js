@@ -43,7 +43,8 @@ for (const kind of ['web', 'artifact']) {
       await page.evaluate(() => window.RUVET_TEST.tagsReady());
       await page.click('[data-act="edit"]');
       const pos = page.locator('#edPos');
-      await pos.press('End');
+      // End would only reach the end of the wrapped line; put the caret at the end of the text.
+      await pos.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
       await pos.pressSequentially(', blonde h');
       await expect(page.locator('#edSug [data-act="sug"]').first()).toHaveText('blonde hair');
       await page.locator('#edSug [data-tag="blonde hair"]').click();
