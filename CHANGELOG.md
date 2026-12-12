@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (A1111 export)
+- *Copy for A1111* on Illustrious, NoobAI and Pony results: the prompt (with kit SDXL LoRAs as `<lora:name:weight>` tags), the negative, and Steps 28, Euler a, the pack's CFG (5, or 7 with clip skip 2 for Pony) and the size for the chosen aspect, as A1111 generation parameters. Pasted into the A1111 or Forge prompt box, ↙ fills every field. An edited prompt is what gets copied.
+
+### Fixed
+- Pasting A1111 generation parameters into RUVET. (to check them locally) no longer counts the settings line as part of the negative.
+
 ### Added (tag check)
 - The lint checks tag and hybrid prompts against a bundled list of about 14,000 Danbooru tags (general and meta tags with 250+ posts, from the a1111-sd-webui-tagcomplete tag file). It names aliases the model never learned as captions (*longhair → long hair*), likely misspellings with the nearest real tag (*blonde hiar → blonde hair*), and, once, any other tag it does not know (names, artists and series are not in the list, so this is a note, not a warning). Character names and LoRA triggers from the kit are skipped. The list loads on first use (about 260 KB, cached offline) and earlier results are re-checked when it arrives. `tools/build_tags.py` rebuilds it.
 
