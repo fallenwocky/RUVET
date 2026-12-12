@@ -75,7 +75,7 @@ Neither version comes from an app store; both are web pages you can put on the h
 Every request runs through these stages, shown as a stepper on each result:
 
 1. **Compile** — SAPPHIRE stages the scene (one moment, framing, a state for every visible hand, support, one sourced light), scores how likely the render is to break, and writes the positive and negative prompts in the target model's syntax.
-2. **Lint** — deterministic checks in the browser, no model call. *Dialect*: the target's own syntax — tag or word budget, weights, base and rating or safety tags per model, underscores and parentheses, Midjourney parameters, negatives on models without a negative field, LoRA base and trigger words. *Bloat*: repeated tags or words, more than one framing, angle, gaze or palette, quality piles, narration, adjectives with nothing to draw.
+2. **Lint** — deterministic checks in the browser, no model call. *Dialect*: the target's own syntax — tag or word budget, weights, base and rating or safety tags per model, underscores and parentheses, Midjourney parameters, negatives on models without a negative field, LoRA base and trigger words. *Tags*: on tag and hybrid models, each tag is checked against a bundled list of about 14,000 Danbooru tags (`docs/data/danbooru-tags.txt`): an alias is pointed to the tag the model learned (*longhair → long hair*), a likely misspelling to the nearest real tag (*blonde hiar → blonde hair*), and anything else unknown is listed once, since names, artists and series are not in the list. *Bloat*: repeated tags or words, more than one framing, angle, gaze or palette, quality piles, narration, adjectives with nothing to draw.
 3. **Critic** — an independent pass audits the output and returns PASS, FIX or REJECT.
 4. **Fix** — on FIX, the critic's corrected blocks become the final prompt; the original report stays underneath. *Fix these findings* sends any remaining lint findings back for a deletion-only correction.
 5. **Review** — give the rendered image back with *Review render*. Claude compares it with the prompt and with your request, says what broke and what held up, scores how much of what you asked for is shown (render fidelity), and offers *Repair with this render*. The Test view sums the fidelity per model.
@@ -116,4 +116,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). In short: `npm test` runs the Playwright
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The Danbooru tag list is built by `tools/build_tags.py` from the tag file of [a1111-sd-webui-tagcomplete](https://github.com/DominikDoom/a1111-sd-webui-tagcomplete) (MIT, Copyright (c) 2022 Dominik Reh).

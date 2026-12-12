@@ -20,9 +20,10 @@ Node 22 and Python 3 are needed. There is no build step for the web app: `docs/`
 | `docs/backend-api.js` | Web backend: the Claude API with the user's key |
 | `artifact/backend.js` | Artifact backend: the viewer's Claude account (`sample`) and `downloads` |
 | `docs/prompts/sapphire/` | The prompt system: `core.txt`, one file per model pack, `critic.txt` |
+| `docs/data/` | `danbooru-tags.txt`, the tag list the lint checks tag models against (rebuilt by `tools/build_tags.py` from a tagcomplete CSV) |
 | `artifact/build.py` | Assembles `artifact/ruvet.html` from the files above |
 | `tests/` | Playwright tests; `helpers.js` mocks Claude for both backends |
-| `tools/` | Screenshot generator and the SDK bundle entry |
+| `tools/` | Screenshot generator, the SDK bundle entry and the tag list builder |
 
 ## Rules
 

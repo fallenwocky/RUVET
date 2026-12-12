@@ -1,5 +1,6 @@
 // The deterministic lint, called directly. It must stay silent on the packs' own demo prompts.
 const { test, expect } = require('@playwright/test');
+const { open, toggleTarget, TAG_FIXED } = require('./helpers');
 
 test.skip(({ isMobile }) => isMobile, 'pure logic: one viewport is enough');
 
@@ -13,6 +14,8 @@ let lint;
 test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
   await page.goto('/');
+  // The Danbooru tag list loads on first use; wait for it so every test sees the same lint.
+  await page.evaluate(() => window.RUVET_TEST.tagsReady());
   lint = (target, pos, neg = '', meta) => page.evaluate(([t, p, n, m]) => window.RUVET_LINT(t, p, n, m), [target, pos, neg, meta]);
 });
 const messages = (r) => r.items.map((i) => i.m).join('\n');
@@ -75,3 +78,42 @@ test('checks LoRAs against the target', async () => {
   expect(m).toContain('LoRA trigger missing from the prompt: inkwash style');
   expect(m).toContain('above 1.0');
 });
+
+test('checks tags against the Danbooru list: aliases, misspellings and unknown tags', async () => {
+  const base = 'masterpiece, best quality, absurdres, general, 1girl, solo, ';
+  const r = await lint('illustrious', base + 'longhair, blonde hiar, (smile:1.2), (lantern:0.9), mika \\(blue archive\\), glowing zorblax', 'bad hnads, text, lowres');
+  const m = messages(r);
+  expect(m).toContain('Danbooru aliases — the model learned the main tag: longhair → long hair');
+  expect(m).toContain('Possible misspellings: blonde hiar → blonde hair, bad hnads → bad hands');
+  expect(m).toContain('Not in the Danbooru tag list');
+  expect(m).toContain('glowing zorblax');
+  const tagMsgs = r.items.filter((i) => i.cat === 'tags').map((i) => i.m).join('\n');
+  expect(tagMsgs).toContain('mika (blue archive)');
+  for (const w of ['smile', 'lantern', 'masterpiece', 'general', 'lowres', 'text']) expect(tagMsgs).not.toMatch(new RegExp(`\\b${w}\\b`));
+  expect(r.items.filter((i) => i.cat === 'tags').map((i) => i.lv)).toEqual(['warn', 'warn', 'info']);
+  // An unknown word in the negative is not reported, only a likely misspelling or an alias.
+  expect(messages(await lint('illustrious', base + 'smile', 'zorblax monster'))).not.toContain('Danbooru');
+});
+
+test('names, LoRA triggers and the TAG_FIXED prompt raise no tag findings', async () => {
+  const meta = { cast: [{ name: 'Mika Rivers' }], loras: [{ name: 'ink', trigger: 'inkwash style, zorb', weight: '0.8', type: 'style', base: 'sdxl' }] };
+  const r = await lint('illustrious', 'masterpiece, best quality, absurdres, general, 1girl, solo, mika rivers, inkwash style, zorb, smile', '', meta);
+  expect(r.items.filter((i) => i.cat === 'tags')).toEqual([]);
+  const fixed = await lint('illustrious', TAG_FIXED);
+  expect(fixed.items.filter((i) => i.cat === 'tags')).toEqual([]);
+  // Hybrid prompts are checked up to the first sentence; description models are not checked at all.
+  expect(messages(await lint('anima', 'masterpiece, best quality, score_7, safe, 1girl, solo, longhair, kitchen. Longhair is not checked here.'))).toContain('longhair → long hair');
+  expect(messages(await lint('tsubaki3', 'A girl with longhair and blonde hiar stands by a window.'))).not.toContain('Danbooru');
+});
+
+for (const kind of ['web', 'artifact']) {
+  test(`the ${kind} version loads the tag list and re-checks results when it arrives`, async ({ page }) => {
+    await open(kind, page);
+    await page.click('[data-mode="audit"]');
+    await page.fill('#input', 'masterpiece, best quality, absurdres, general, 1girl, solo, blonde hiar, longhair');
+    await toggleTarget(page, 'illustrious'); await toggleTarget(page, 'tsubaki3');
+    await page.click('[data-local]');
+    await expect(page.locator('.lint')).toContainText('Possible misspellings: blonde hiar → blonde hair');
+    await expect(page.locator('.lint')).toContainText('longhair → long hair');
+  });
+}

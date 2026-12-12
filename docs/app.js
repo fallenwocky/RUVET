@@ -1,6 +1,7 @@
 // RUVET. — app core. Backend-agnostic: a backend (backend-api.js, or the artifact backend) calls RUVET_START(backend).
 window.RUVET_START = function (backend) {
 'use strict';
+let TAGS = null, tagsAsk = null; // the Danbooru tag list, see ensureTags()
 
 // ---------- static data ----------
 const TARGETS = [
@@ -290,6 +291,71 @@ function finalBlocks(out) {
 }
 
 // ---------- lint: deterministic checks against the target pack's syntax ----------
+// ---------- Danbooru tag list: tag-model prompts are checked against it once it has loaded ----------
+// docs/data/danbooru-tags.txt (built by tools/build_tags.py): one tag per line, most used first, then its aliases after |.
+function ensureTags() {
+  // Loaded once, on the first tag-model lint; until then the lint simply has no tag findings.
+  tagsAsk ??= Promise.resolve().then(() => backend.loadData('danbooru-tags')).then((text) => { TAGS = parseTags(text); relintAll(); }).catch(() => {});
+  return tagsAsk;
+}
+function parseTags(text) {
+  const known = new Set(), alias = new Map();
+  for (const line of text.split('\n')) {
+    if (!line || line[0] === '#') continue;
+    const [tag, ...al] = line.split('|');
+    known.add(tag);
+    for (const a of al) if (!alias.has(a)) alias.set(a, tag);
+  }
+  return { known, alias, near: null };
+}
+// A tag one edit away (a letter missing, extra, wrong, or two swapped), found with a delete-one index; the most used tag wins.
+function nearTag(T, w) {
+  if (w.length < 5) return null;
+  if (!T.near) {
+    T.near = new Map();
+    for (const t of T.known) if (t.length >= 5) for (let i = 0; i < t.length; i++) { const k = t.slice(0, i) + t.slice(i + 1); if (!T.near.has(k)) T.near.set(k, t); }
+  }
+  const ok = (t) => t && t !== w && t.split(' ').length === w.split(' ').length;
+  if (ok(T.near.get(w))) return T.near.get(w);
+  for (let i = 0; i < w.length; i++) {
+    const d = w.slice(0, i) + w.slice(i + 1);
+    if (T.known.has(d) && ok(d)) return d;
+    if (ok(T.near.get(d))) return T.near.get(d);
+  }
+  return null;
+}
+const TAG_SKIP = /^(masterpiece|(best|amazing|great|good|normal|high|low|worst|bad) quality|(very )?aesthetic|(very )?displeasing|newest|recent|mid|early|old|year \d{4}|safe|general|sensitive|nsfw|explicit|questionable|break|(score|source|rating) \w+|absurdres|highres|lowres)$/;
+// Aliases that prompts use on purpose and models know well.
+const ALIAS_OK = new Set(['text', 'hires']);
+function tagFindings(T, tags, negTags, skip) {
+  const alias = new Set(), near = new Set(), unknown = new Set();
+  const check = (list, neg) => {
+    for (const raw of list.slice(0, 80)) {
+      const t = raw.toLowerCase().replace(/\\([()])/g, '$1').replace(/_/g, ' ').replace(/^\(+/, '').replace(/:\d+(\.\d+)?\)*$/, '').trim().replace(/^([^(]*)\)+$/, '$1').trim();
+      if (!t || t.length > 60 || /[<>:[\]{}|]/.test(t) || TAG_SKIP.test(t) || skip.has(t) || t.split(' ').length > 5 || T.known.has(t)) continue;
+      const a = T.alias.get(t);
+      if (a && !ALIAS_OK.has(t)) { alias.add(`${t} → ${a}`); continue; }
+      const n = a ? null : nearTag(T, t);
+      if (n) near.add(`${t} → ${n}`);
+      else if (!neg && !a) unknown.add(t);
+    }
+  };
+  check(tags, false); check(negTags, true);
+  const out = [], list = (set, n) => [...set].slice(0, n).join(', ');
+  if (alias.size) out.push(['warn', `Danbooru aliases — the model learned the main tag: ${list(alias, 5)}`]);
+  if (near.size) out.push(['warn', `Possible misspellings: ${list(near, 5)}`]);
+  if (unknown.size) out.push(['info', `Not in the Danbooru tag list (fine for names, artists and series; otherwise the model may not know it): ${list(unknown, 6)}`]);
+  return out;
+}
+function relintAll() {
+  for (const run of chat.runs) for (const [t, out] of Object.entries(run.outs)) {
+    if (out.stage !== 'done' || targetInfo(t).pack === 'DESCRIPTION') continue;
+    const b = finalBlocks(out);
+    if (b.pos) out.lint = lint(t, b.pos, b.neg, run.meta);
+  }
+  if (!running) renderThread();
+}
+
 function lint(target, pos, neg, meta) {
   const pack = targetInfo(target).pack, L = [], low = pos.toLowerCase();
   const add = (lv, m, cat = 'dialect') => L.push({ lv, m, cat });
@@ -379,13 +445,19 @@ function lint(target, pos, neg, meta) {
     if ((target === 'anima' || target === 'anima_aesthetic') && norm.includes('general')) add('error', 'Anima\'s safety tag is "safe", not "general"');
     if (target === 'pony' && !norm.some((t) => t.startsWith('rating_'))) add('warn', 'Pony expects a rating_safe / rating_questionable / rating_explicit tag');
     if ((target === 'illustrious' || target === 'noobai') && !low.startsWith('masterpiece, best quality, absurdres')) add('info', 'Expected the base "masterpiece, best quality, absurdres" at the start (unless your model card says otherwise)');
+    if (!TAGS) ensureTags();
+    else {
+      // Character names and LoRA triggers are the user's own words, not Danbooru tags.
+      const skip = new Set([...(meta?.cast ?? []).map((c) => c.name), ...(meta?.loras ?? []).map((l) => l.trigger)].filter(Boolean).flatMap((x) => String(x).toLowerCase().split(',')).map((x) => x.trim()));
+      for (const [lv, m] of tagFindings(TAGS, tags, negTags, skip)) add(lv, m, 'tags');
+    }
   }
   return { items: L, count };
 }
 
 window.RUVET_LINT = lint; // exposed for tests
 // Internals for the fuzz tests; nothing in the app reads this.
-window.RUVET_TEST = { verdictOf, parseMd, extractBlocks, parseJSON, lint, oneLine, esc, cleanChat, cleanPrefs, cleanMemory, cleanKit, cleanLibrary, memoryBlock: (t) => memoryBlock(t), splitPasted: (t) => splitPasted(t), readPngPrompt: (f) => readPngPrompt(f), restoreData: (d) => restoreData(d), openChat: (id) => openChat(id), setView: (v) => setView(v), state: () => ({ chat, memory, library, kit, prefs }) };
+window.RUVET_TEST = { tagsReady: () => ensureTags(), verdictOf, parseMd, extractBlocks, parseJSON, lint, oneLine, esc, cleanChat, cleanPrefs, cleanMemory, cleanKit, cleanLibrary, memoryBlock: (t) => memoryBlock(t), splitPasted: (t) => splitPasted(t), readPngPrompt: (f) => readPngPrompt(f), restoreData: (d) => restoreData(d), openChat: (id) => openChat(id), setView: (v) => setView(v), state: () => ({ chat, memory, library, kit, prefs }) };
 
 // ---------- memory: what earlier sessions taught, frozen into each chat when it starts ----------
 function memoryBlock(target) {

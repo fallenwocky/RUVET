@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added (tag check)
+- The lint checks tag and hybrid prompts against a bundled list of about 14,000 Danbooru tags (general and meta tags with 250+ posts, from the a1111-sd-webui-tagcomplete tag file). It names aliases the model never learned as captions (*longhair → long hair*), likely misspellings with the nearest real tag (*blonde hiar → blonde hair*), and, once, any other tag it does not know (names, artists and series are not in the list, so this is a note, not a warning). Character names and LoRA triggers from the kit are skipped. The list loads on first use (about 260 KB, cached offline) and earlier results are re-checked when it arrives. `tools/build_tags.py` rebuilds it.
+
 ### Hosting
 - The README explains how to publish the web app on GitHub Pages (or any static HTTPS host) instead of running a local server, and why a file opened from disk does not work. A test now loads the app from a sub-path the way GitHub Pages serves it and checks that no file points at the site root.
 - CI also runs once a week and can be started by hand.
