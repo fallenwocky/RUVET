@@ -34,7 +34,7 @@ December 2026. What the closest open-source tools do well, how RUVET. compares, 
 | A tag model's prompt had to be copied field by field into A1111/Forge | A1111 infotext | *Copy for A1111*: prompt, negative, kit LoRA tags, steps, sampler, CFG and size in one block; paste it and press ↙ | done |
 | Claude can invent a tag that no Danbooru-trained model has seen | tagcomplete | The lint checks tag and hybrid models' tags against a bundled list of the ~14,000 Danbooru general and meta tags with 250+ posts: aliases get the main tag, likely misspellings the nearest real tag, other unknown tags one note (names and series are not in the list). The editor completes tags from the same list as you type | done |
 | The web app needed a local server to try | — | `docs/` runs as it is on any static HTTPS host; a test now loads it under a sub-path the way GitHub Pages serves it | done |
-| No way to ask for N versions of one slot without a Claude call | sd-dynamic-prompts | Later: `{a\|b}` expansion in the editor, offline | later |
+| No way to ask for N versions of one slot without a Claude call | sd-dynamic-prompts | Write `{a\|b}` choices in an edited prompt: the result lists every combination and copies them one per line (for A1111's *Prompts from file or textbox*), offline | done |
 | Fidelity counts each element alone | DSG | Later: ask the review helper for parents (subject → its action → its prop) and score a child 0 when its parent is missing. A prompt change, so it needs Test view numbers with the real API first | later, needs real runs |
 | One review looks at one render | Idea2Img | Later: review two to four renders of the same prompt side by side and keep the best one's structure | later |
 

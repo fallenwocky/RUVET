@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added (variations)
+- `{a|b}` choices in an edited prompt, as in the dynamic prompts extension: the result shows how many prompts they make, lists them, and *Copy all, one per line* copies up to 100 for A1111's *Prompts from file or textbox* script. An empty choice (`{smile|}`) drops the slot and its comma. Midjourney is left alone, since it expands `{a, b}` itself.
+
 ### Changed (interface)
 - Result actions are in two rows: copying, editing and saving first, then *After you render* with *Review render*, *Worked* and *Failed*, so the order of the steps is visible. *Worked* and *Failed* tell screen readers which one is on.
 - In the editor, Ctrl+Enter (Cmd+Enter on a Mac) saves and Escape cancels.

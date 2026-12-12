@@ -338,6 +338,31 @@ function changeHTML(before, after, target, label) {
   const body = targetInfo(target).pack === 'DESCRIPTION' ? `<p class="diff words">${ops.map(mark).join(' ')}</p>` : `<p class="diff tags">${ops.filter((o) => o[0] !== '=').map(mark).join('')}</p>`;
   return `<details class="sec diffsec"><summary>${label} — ${del} removed, ${ins} added</summary>${body}</details>`;
 }
+// sd-dynamic-prompts' {a|b|c}: every combination, in order, at most `cap` of them. Only the innermost braces expand.
+// An empty choice ({smile|}) drops that slot, along with the comma it leaves behind.
+function expandVariants(text, cap = 100) {
+  const slots = []; let last = 0;
+  for (const m of text.matchAll(/\{([^{}]*\|[^{}]*)\}/g)) { slots.push([text.slice(last, m.index)], m[1].split('|').map((x) => x.trim())); last = m.index + m[0].length; }
+  if (!slots.length) return null;
+  slots.push([text.slice(last)]);
+  const total = slots.reduce((n, o) => n * o.length, 1);
+  let list = [''];
+  for (const opts of slots) {
+    const next = [];
+    for (const head of list) { for (const o of opts) { next.push(head + o); if (next.length >= cap) break; } if (next.length >= cap) break; }
+    list = next;
+  }
+  const tidy = (x) => x.replace(/\s*,(\s*,)+/g, ',').replace(/\s*,\s*/g, ', ').replace(/^[\s,]+|[\s,]+$/g, '').replace(/[ \t]{2,}/g, ' ');
+  return { list: list.map(tidy), total };
+}
+function variantsHTML(pos, target) {
+  const v = target === 'midjourney' ? null : expandVariants(pos); // Midjourney expands {a, b} itself
+  if (!v) return '';
+  const more = v.total > v.list.length ? ` Copy takes the first ${v.list.length}.` : '';
+  return `<details class="sec vars"><summary>Variations — ${v.total} prompt${v.total > 1 ? 's' : ''} from {a|b}</summary>`
+    + `<ol>${v.list.slice(0, 12).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>${v.list.length > 12 || more ? `<p class="dim">${v.list.length > 12 ? `${v.list.length - 12} more in the copy.` : ''}${more}</p>` : ''}`
+    + '<div class="actions"><button class="btn" data-act="copyvars" title="One prompt per line, for A1111\'s Prompts from file or textbox script">Copy all, one per line</button></div></details>';
+}
 // A1111's Ctrl+↑ / Ctrl+↓: the comma-separated tag at the cursor gets its weight moved by `delta`; at 1.0 the brackets go.
 function nudgeWeight(text, at, delta) {
   let s = text.lastIndexOf(',', Math.max(0, at - 1)) + 1, e = text.indexOf(',', at);
@@ -561,7 +586,7 @@ function lint(target, pos, neg, meta) {
 
 window.RUVET_LINT = lint; // exposed for tests
 // Internals for the fuzz tests; nothing in the app reads this.
-window.RUVET_TEST = { tagsReady: () => ensureTags(), infotext, tagAt, suggestTags, verdictOf, diffTokens, nudgeWeight, parseMd, extractBlocks, parseJSON, lint, oneLine, esc, cleanChat, cleanPrefs, cleanMemory, cleanKit, cleanLibrary, memoryBlock: (t) => memoryBlock(t), splitPasted: (t) => splitPasted(t), readPngPrompt: (f) => readPngPrompt(f), restoreData: (d) => restoreData(d), openChat: (id) => openChat(id), setView: (v) => setView(v), state: () => ({ chat, memory, library, kit, prefs }) };
+window.RUVET_TEST = { tagsReady: () => ensureTags(), infotext, expandVariants, tagAt, suggestTags, verdictOf, diffTokens, nudgeWeight, parseMd, extractBlocks, parseJSON, lint, oneLine, esc, cleanChat, cleanPrefs, cleanMemory, cleanKit, cleanLibrary, memoryBlock: (t) => memoryBlock(t), splitPasted: (t) => splitPasted(t), readPngPrompt: (f) => readPngPrompt(f), restoreData: (d) => restoreData(d), openChat: (id) => openChat(id), setView: (v) => setView(v), state: () => ({ chat, memory, library, kit, prefs }) };
 
 // ---------- memory: what earlier sessions taught, frozen into each chat when it starts ----------
 function memoryBlock(target) {
@@ -854,6 +879,7 @@ function outHTML(run, target) {
   }
   if (out.note) h.push(`<div class="note">${esc(out.note)}</div>`);
   if (done && b.pos) {
+    h.push(variantsHTML(b.pos, target));
     h.push(`<div class="actions"><button class="btn primary" data-act="copyp">Copy prompt</button>${b.neg ? '<button class="btn" data-act="copyn">Copy negative</button>' : ''}${A1111[target] ? '<button class="btn" data-act="a1111" title="Prompt, negative and settings in one block: paste it into the A1111 or Forge prompt box and press ↙">Copy for A1111</button>' : ''}`
       + (b.count > 1 ? '' : '<button class="btn" data-act="edit">Edit</button>')
       + `<button class="btn" data-act="save">Save</button>`
@@ -1463,6 +1489,7 @@ thread.addEventListener('click', (e) => {
   }
   else if (act === 'copyn') copyText(b.neg);
   else if (act === 'a1111') copyText(infotext(target, b, run.meta));
+  else if (act === 'copyvars') copyText(expandVariants(b.pos).list.join('\n'));
   else if (act === 'edit') {
     if (running) return toast('Wait for the run to finish');
     const was = editing?.run; editing = { run, target, draft: { pos: b.pos, neg: b.neg }, field: 'pos' };
