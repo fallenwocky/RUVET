@@ -71,6 +71,20 @@ label.btn { display: inline-flex; align-items: center; }
 .final h4, .sec h4 { font: 600 13px var(--body); margin: 8px 0 4px; }
 details.sec { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 2px; }
 details.sec > summary { cursor: pointer; font-size: 12.5px; color: var(--dim); padding: 8px 0; list-style-position: inside; }
+.editor { border: 1px solid var(--accent); border-radius: 12px; padding: 4px 12px 12px; margin: 8px 0; background: var(--bg); }
+.editor h4 { font: 600 13px var(--body); margin: 8px 0 2px; } .editor h4 small { font-weight: 400; color: var(--dim); margin-left: 6px; }
+.editor .elbl { display: block; font-size: 12px; color: var(--dim); margin: 10px 0 4px; }
+.editor textarea.edit { display: block; width: 100%; box-sizing: border-box; font: 13px/1.5 var(--mono); color: var(--text); background: var(--code); border: 1px solid var(--line); border-left: 3px solid var(--pos); border-radius: 10px; padding: 10px 12px; resize: vertical; }
+.editor textarea.edit.neg { border-left-color: var(--neg); }
+@media (max-width: 699px) { .editor textarea.edit { font-size: 16px; } }
+.wrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0 0; } .wrow small { color: var(--dim); font-size: 12px; }
+#edLint { margin-top: 10px; }
+.diff { font: 12.5px/1.7 var(--mono); margin: 2px 0 6px; overflow-wrap: anywhere; }
+.diff.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.diff del, .diff ins { border-radius: 5px; padding: 0 4px; text-decoration: none; }
+.diff del { color: var(--neg); background: color-mix(in srgb, var(--neg) 12%, transparent); text-decoration: line-through; }
+.diff ins { color: var(--pos); background: color-mix(in srgb, var(--pos) 14%, transparent); }
+.diff.tags del::before { content: "− "; } .diff.tags ins::before { content: "+ "; }
 .lint { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
 .lint li { padding: 3px 0 3px 16px; position: relative; }
 .lint li::before { content: ""; position: absolute; left: 2px; top: 11px; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); }

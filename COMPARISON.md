@@ -29,8 +29,8 @@ December 2026. What the closest open-source tools do well, how RUVET. compares, 
 
 | Gap | Who does it well | What RUVET. does about it | Status |
 | --- | --- | --- | --- |
-| The final prompt could not be edited in place; to drop or reweight one tag you edited it elsewhere and lost the lint | prompt-all-in-one | An editor on every result: tags as chips (toggle, weight ±0.1), or the text itself; the lint and counts update as you edit, and copy uses the edited version | this pass |
-| You could not see what the critic changed, only the before and after | prompt-all-in-one's history | A diff of the critic's fix: tags or words removed and added, shown on the final prompt | this pass |
+| The final prompt could not be edited in place; to drop or reweight one tag you edited it elsewhere and lost the lint | prompt-all-in-one | *Edit* on every result: the prompt and negative as text, *Weight +* / *Weight −* (Ctrl+↑ / Ctrl+↓) on the tag at the cursor; the lint and counts update as you type, and copy, save, review and the next request use the edited version | done |
+| You could not see what the critic changed, only the before and after | prompt-all-in-one's history | A diff of the critic's fix: tags or words removed and added, shown on the final prompt; your own edits get the same diff | done |
 | A tag model's prompt had to be copied field by field into A1111/Forge | A1111 infotext | *Copy for A1111/Forge*: prompt, negative, steps, sampler, CFG and size in one block; paste it and press ↙ | this pass |
 | Claude can invent a tag that no Danbooru-trained model has seen | tagcomplete | The lint checks tag and hybrid models' tags against a bundled list of the ~14,000 Danbooru general and meta tags with 250+ posts: aliases get the main tag, likely misspellings the nearest real tag, other unknown tags one note (names and series are not in the list) | done |
 | The web app needed a local server to try | — | `docs/` runs as it is on any static HTTPS host; a test now loads it under a sub-path the way GitHub Pages serves it | done |
