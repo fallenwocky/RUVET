@@ -18,6 +18,25 @@ for (const kind of ['web', 'artifact']) {
       app = await open(kind, page);
     });
 
+    test('the editor saves with Ctrl+Enter and cancels with Escape', async ({ page }) => {
+      await onlyTarget(page, 'illustrious');
+      await send(page, 'An old repairman fixing a carousel', 1);
+      // Rendering comes after copying: its actions sit in their own row.
+      await expect(page.locator('.actions.after [data-act="review"]')).toBeVisible();
+      await expect(page.locator('.actions.after [data-act="worked"]')).toHaveAttribute('aria-pressed', 'false');
+      await page.click('[data-act="edit"]');
+      await page.locator('#edPos').fill(`${TAG_FIXED}, rain`);
+      await page.locator('#edPos').press('Escape');
+      await expect(page.locator('#edPos')).toHaveCount(0);
+      await expect(page.locator('.final')).not.toContainText('rain');
+      await page.click('[data-act="edit"]');
+      await page.locator('#edPos').fill(`${TAG_FIXED}, rain`);
+      await page.locator('#edPos').press('Control+Enter');
+      await expect(page.locator('#edPos')).toHaveCount(0);
+      await expect(page.locator('.final')).toContainText('edited by you');
+      await expect(page.locator('.final')).toContainText('rain');
+    });
+
     test('the critic\'s fix shows what it removed', async ({ page }) => {
       await onlyTarget(page, 'illustrious');
       await send(page, 'An old repairman fixing a carousel', 1);

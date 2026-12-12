@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed (interface)
+- Result actions are in two rows: copying, editing and saving first, then *After you render* with *Review render*, *Worked* and *Failed*, so the order of the steps is visible. *Worked* and *Failed* tell screen readers which one is on.
+- In the editor, Ctrl+Enter (Cmd+Enter on a Mac) saves and Escape cancels.
+- When the tag list arrives, only the results it changes are repainted; the thread no longer jumps to the bottom.
+
 ### Added (A1111 export)
 - *Copy for A1111* on Illustrious, NoobAI and Pony results: the prompt (with kit SDXL LoRAs as `<lora:name:weight>` tags), the negative, and Steps 28, Euler a, the pack's CFG (5, or 7 with clip skip 2 for Pony) and the size for the chosen aspect, as A1111 generation parameters. Pasted into the A1111 or Forge prompt box, ↙ fills every field. An edited prompt is what gets copied.
 

@@ -409,12 +409,12 @@ function tagFindings(T, tags, negTags, skip) {
   return out;
 }
 function relintAll() {
+  // Repaint only the cards that changed, in place, so the thread does not jump to the bottom.
   for (const run of chat.runs) for (const [t, out] of Object.entries(run.outs)) {
     if (out.stage !== 'done' || targetInfo(t).pack === 'DESCRIPTION') continue;
     const b = finalBlocks(out);
-    if (b.pos) out.lint = lint(t, b.pos, b.neg, run.meta);
+    if (b.pos) { out.lint = lint(t, b.pos, b.neg, run.meta); paint(run); }
   }
-  if (!running) renderThread();
 }
 
 function lint(target, pos, neg, meta) {
@@ -815,8 +815,10 @@ function outHTML(run, target) {
       + (b.count > 1 ? '' : '<button class="btn" data-act="edit">Edit</button>')
       + `<button class="btn" data-act="save">Save</button>`
       + (out.done && !out.critic ? '<button class="btn" data-act="critic">Run critic</button>' : '')
+      // The second row is what to do once the prompt has been rendered: review the image, or just mark the result.
+      + '</div><div class="actions after"><span class="albl">After you render</span>'
       + '<label class="btn" for="reviewFile" role="button" tabindex="0" data-act="review">Review render</label>'
-      + `<button class="btn ${out.fb === 'worked' ? 'on' : ''}" data-act="worked">Worked</button><button class="btn ${out.fb === 'failed' ? 'off' : ''}" data-act="failed">Failed</button></div>`);
+      + `<button class="btn ${out.fb === 'worked' ? 'on' : ''}" data-act="worked" aria-pressed="${out.fb === 'worked'}">Worked</button><button class="btn ${out.fb === 'failed' ? 'off' : ''}" data-act="failed" aria-pressed="${out.fb === 'failed'}">Failed</button></div>`);
     if (run.fbOpen === target) {
       const d = run.fbDraft ?? { issues: [] };
       h.push(`<div class="fb"><p>What went wrong in the render? RUVET remembers this for ${esc(targetInfo(target).label)}.</p>
@@ -855,7 +857,7 @@ function editorHTML(run, target, out) {
     + (tagged ? '<div class="wrow"><button class="btn" data-act="wdown" aria-label="Lower the weight of the tag at the cursor">Weight −</button><button class="btn" data-act="wup" aria-label="Raise the weight of the tag at the cursor">Weight +</button><small>on the tag at the cursor · Ctrl+↑ / Ctrl+↓ on a keyboard</small></div>' : '')
     + `<label class="elbl" for="edNeg">Negative</label><textarea id="edNeg" class="edit neg" rows="2" spellcheck="false" autocomplete="off">${esc(d.neg)}</textarea>`
     + `<div id="edLint" aria-live="polite">${editLintHTML(target, d, run.meta)}</div>`
-    + `<div class="actions"><button class="btn primary" data-act="edsave">Save edits</button><button class="btn" data-act="edcancel">Cancel</button>${out.edit ? '<button class="btn" data-act="edreset">Back to Claude\'s version</button>' : ''}</div></div>`;
+    + `<div class="actions"><button class="btn primary" data-act="edsave" title="Ctrl+Enter">Save edits</button><button class="btn" data-act="edcancel" title="Esc">Cancel</button>${out.edit ? '<button class="btn" data-act="edreset">Back to Claude\'s version</button>' : ''}</div></div>`;
 }
 function renderThread() {
   dirty.clear(); // a full render supersedes any queued repaint, which would otherwise replace a card the user has just focused
@@ -1375,7 +1377,11 @@ function editNudge(delta) {
 }
 thread.addEventListener('focusin', (e) => { if (editing && (e.target.id === 'edPos' || e.target.id === 'edNeg')) editing.field = e.target.id === 'edNeg' ? 'neg' : 'pos'; });
 thread.addEventListener('keydown', (e) => {
-  if ((e.target.id !== 'edPos' && e.target.id !== 'edNeg') || !(e.ctrlKey || e.metaKey) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  if (e.target.id !== 'edPos' && e.target.id !== 'edNeg') return;
+  // Ctrl/Cmd+Enter saves the edit, Escape cancels it: the same as the buttons under the editor.
+  const key = (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) ? 'edsave' : e.key === 'Escape' ? 'edcancel' : '';
+  if (key) { e.preventDefault(); return e.target.closest('.run')?.querySelector(`[data-act="${key}"]`)?.click(); }
+  if (!(e.ctrlKey || e.metaKey) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
   if (targetInfo(editing.target).pack === 'DESCRIPTION') return;
   e.preventDefault(); editing.field = e.target.id === 'edNeg' ? 'neg' : 'pos'; editNudge(e.key === 'ArrowUp' ? 0.1 : -0.1);
 });
