@@ -371,25 +371,28 @@ function parseTags(text) {
 }
 // A tag one edit away (a letter missing, extra, wrong, or two swapped), found with a delete-one index; the most used tag wins.
 function nearTag(T, w) {
-  if (w.length < 5) return null;
+  // Short words and changes to the first letter give real words, not typos (light → night, angle → bangle).
+  if (w.length < 6) return null;
   if (!T.near) {
     T.near = new Map();
     for (const t of T.known) if (t.length >= 5) for (let i = 0; i < t.length; i++) { const k = t.slice(0, i) + t.slice(i + 1); if (!T.near.has(k)) T.near.set(k, t); }
   }
-  const ok = (t) => t && t !== w && t.split(' ').length === w.split(' ').length;
-  if (ok(T.near.get(w))) return T.near.get(w);
+  const ok = (t) => t && t !== w && t[0] === w[0] && t.split(' ').length === w.split(' ').length;
+  // A letter too many first (smilling → smiling, which Danbooru files as smile), then the other one-edit slips.
   for (let i = 0; i < w.length; i++) {
     const d = w.slice(0, i) + w.slice(i + 1);
     if (T.known.has(d) && ok(d)) return d;
-    if (ok(T.near.get(d))) return T.near.get(d);
+    if (ok(T.alias.get(d))) return T.alias.get(d);
   }
+  if (ok(T.near.get(w))) return T.near.get(w);
+  for (let i = 0; i < w.length; i++) { const n = T.near.get(w.slice(0, i) + w.slice(i + 1)); if (ok(n)) return n; }
   return null;
 }
-const TAG_SKIP = /^(masterpiece|(best|amazing|great|good|normal|high|low|worst|bad) quality|(very )?aesthetic|(very )?displeasing|newest|recent|mid|early|old|year \d{4}|safe|general|sensitive|nsfw|explicit|questionable|break|(score|source|rating) \w+|absurdres|highres|lowres)$/;
+const TAG_SKIP = /^(masterpiece|(best|amazing|great|good|normal|high|low|worst|bad) quality|(very )?aesthetic|(very )?displeasing|newest|recent|mid|early|old|year \d{4}|safe|general|sensitive|nsfw|explicit|questionable|break|(score|source|rating)( \w+)+|very awa|worst aesthetic|absurdres|highres|lowres)$/;
 // Aliases that prompts use on purpose and models know well.
 const ALIAS_OK = new Set(['text', 'hires']);
 function tagFindings(T, tags, negTags, skip) {
-  const alias = new Set(), near = new Set(), unknown = new Set();
+  const alias = new Set(), near = new Set(), maybe = new Set(), unknown = new Set();
   const check = (list, neg) => {
     for (const raw of list.slice(0, 80)) {
       const t = raw.toLowerCase().replace(/\\([()])/g, '$1').replace(/_/g, ' ').replace(/^\(+/, '').replace(/:\d+(\.\d+)?\)*$/, '').trim().replace(/^([^(]*)\)+$/, '$1').trim();
@@ -397,7 +400,8 @@ function tagFindings(T, tags, negTags, skip) {
       const a = T.alias.get(t);
       if (a && !ALIAS_OK.has(t)) { alias.add(`${t} → ${a}`); continue; }
       const n = a ? null : nearTag(T, t);
-      if (n) near.add(`${t} → ${n}`);
+      // A slip inside a phrase (blonde hiar) is almost surely a typo; one word away from another word (feeling, feeding) may not be.
+      if (n) (t.includes(' ') ? near : maybe).add(`${t} → ${n}`);
       else if (!neg && !a) unknown.add(t);
     }
   };
@@ -405,6 +409,7 @@ function tagFindings(T, tags, negTags, skip) {
   const out = [], list = (set, n) => [...set].slice(0, n).join(', ');
   if (alias.size) out.push(['warn', `Danbooru aliases — the model learned the main tag: ${list(alias, 5)}`]);
   if (near.size) out.push(['warn', `Possible misspellings: ${list(near, 5)}`]);
+  if (maybe.size) out.push(['info', `Check the spelling: ${list(maybe, 5)}`]);
   if (unknown.size) out.push(['info', `Not in the Danbooru tag list (fine for names, artists and series; otherwise the model may not know it): ${list(unknown, 6)}`]);
   return out;
 }
