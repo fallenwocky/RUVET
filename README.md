@@ -41,11 +41,20 @@ To run your own copy, publish `artifact/ruvet.html` as a Claude artifact that de
 
 ### Run the web app
 
-1. Publish `docs/`: on GitHub, *Settings → Pages → Deploy from a branch → `main` / `/docs`*. Any static HTTPS host works.
-2. Open the site and enter an Anthropic API key in Settings. The key stays in that browser and is sent only to `api.anthropic.com`.
-3. To install it on a phone: Android/Chrome *Add to Home screen*, iOS/Safari *Share → Add to Home Screen*.
+`docs/` is a finished static site: no build step, no server code. It needs to be served over HTTPS (or from `localhost`), because browsers do not run its module scripts, prompt files and offline cache from a file opened straight from disk. That is the only reason a local server was needed.
 
-To try it locally: `npm install && npm run serve`, then open http://localhost:8080.
+**On GitHub Pages (free, from this repository)**
+
+1. On GitHub, open *Settings → Pages*.
+2. Under *Build and deployment*, choose *Deploy from a branch*, then branch `main` and folder `/docs`, and press *Save*.
+3. After a minute the site is at `https://<user>.github.io/RUVET/`. Every push to `main` updates it.
+4. Open it and enter an Anthropic API key in Settings. The key stays in that browser and is sent only to `api.anthropic.com`.
+
+Publishing makes the page public, but not your key or your data: each visitor uses their own key, and chats, library and memory stay in each visitor's browser. Any other static HTTPS host (Netlify, Cloudflare Pages, your own server) works the same way: upload the contents of `docs/`.
+
+To install it on a phone: Android/Chrome *Add to Home screen*, iOS/Safari *Share → Add to Home Screen*.
+
+**On your own computer**: `npm install && npm run serve`, then open http://localhost:8080.
 
 ### On a phone
 
@@ -94,7 +103,7 @@ Every request runs through these stages, shown as a stepper on each result:
 
 ## How it differs from similar tools
 
-Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z-tipo-extension) and [sd-danbooru-tags-upsampler](https://github.com/p1atdev/sd-danbooru-tags-upsampler) expand a prompt with a small local model, and tag builders such as [danbooru-diffusion-prompt-builder](https://github.com/wfjsw/danbooru-diffusion-prompt-builder) help you pick tags by hand. RUVET. plans the picture before writing it, scores how likely the render is to break, audits and corrects its own output, writes the same idea for tag, hybrid and description models, and adjusts to your render results. In exchange it needs Claude, and it does not generate images.
+Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z-tipo-extension) and [sd-danbooru-tags-upsampler](https://github.com/p1atdev/sd-danbooru-tags-upsampler) expand a prompt with a small local model, and tag builders such as [danbooru-diffusion-prompt-builder](https://github.com/wfjsw/danbooru-diffusion-prompt-builder) help you pick tags by hand. RUVET. plans the picture before writing it, scores how likely the render is to break, audits and corrects its own output, writes the same idea for tag, hybrid and description models, and adjusts to your render results. In exchange it needs Claude, and it does not generate images. [COMPARISON.md](COMPARISON.md) compares it with each of these tools in detail.
 
 ## Cost and privacy
 
