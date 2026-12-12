@@ -69,7 +69,7 @@ Every request runs through these stages, shown as a stepper on each result:
 2. **Lint** — deterministic checks in the browser, no model call. *Dialect*: the target's own syntax — tag or word budget, weights, base and rating or safety tags per model, underscores and parentheses, Midjourney parameters, negatives on models without a negative field, LoRA base and trigger words. *Bloat*: repeated tags or words, more than one framing, angle, gaze or palette, quality piles, narration, adjectives with nothing to draw.
 3. **Critic** — an independent pass audits the output and returns PASS, FIX or REJECT.
 4. **Fix** — on FIX, the critic's corrected blocks become the final prompt; the original report stays underneath. *Fix these findings* sends any remaining lint findings back for a deletion-only correction.
-5. **Review** — give the rendered image back with *Review render*. Claude compares it with the prompt, says what broke and what held up, and offers *Repair with this render*.
+5. **Review** — give the rendered image back with *Review render*. Claude compares it with the prompt and with your request, says what broke and what held up, scores how much of what you asked for is shown (render fidelity), and offers *Repair with this render*. The Test view sums the fidelity per model.
 6. **Learn** — every review, or a manual *Worked* / *Failed* mark, is kept per model and used in later chats.
 
 ## Writing for the selected model

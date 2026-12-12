@@ -33,7 +33,9 @@ function reply(system, user) {
   if (system.startsWith('You invent picture ideas')) return JSON.stringify(SPARKS);
   if (system.startsWith('You maintain calibration')) return JSON.stringify(LESSONS);
   if (system.startsWith('You infer a person')) return JSON.stringify({ palette: 'cold blues', motifs: 'rain', banned: '', signature: '' });
-  if (system.startsWith('You review a rendered image')) return JSON.stringify({ verdict: 'failed', issues: ['broken hands', 'not a real issue'], kept: ['lighting', 'scarf'], note: 'Park the left hand; the grip on the rail fused.' });
+  if (system.startsWith('You review a rendered image')) return JSON.stringify({ verdict: 'failed', issues: ['broken hands', 'not a real issue'], kept: ['lighting', 'scarf'], note: 'Park the left hand; the grip on the rail fused.',
+    // Only with the user's request: two malformed entries that the app must drop.
+    elements: user.includes('<request>') ? [{ what: 'old repairman', shown: 'yes' }, { what: 'fixing a carousel', shown: 'partly' }, { what: 'night fair', shown: 'no' }, { what: '', shown: 'yes' }, 'junk'] : [] });
   return compileReply((user.match(/model: (\S+)/) || [])[1] || 'tsubaki3');
 }
 

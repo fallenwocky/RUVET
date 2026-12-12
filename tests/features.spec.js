@@ -70,6 +70,36 @@ for (const kind of ['web', 'artifact']) {
       expect(repair.user).toContain('The render failed: broken hands.');
     });
 
+    test('render review measures fidelity to the request, and the Test view sums it per model', async ({ page }) => {
+      await toggleTarget(page, 'illustrious');
+      await toggleTarget(page, 'tsubaki3');
+      await send(page, 'An old repairman fixing a carousel', 1);
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act="review"]')]);
+      await chooser.setFiles({ name: 'render.png', mimeType: 'image/png', buffer: pngWithText('x', 'y') });
+
+      const review = page.locator('.review');
+      await expect(review).toContainText('fidelity 50%');
+      await expect(review).toContainText('1 of 3 things you asked for are shown as asked');
+      await expect(review).toContainText('Missing: night fair');
+      await expect(review).toContainText('Reduced or hidden: fixing a carousel');
+      expect(app.calls.find((c) => c.system.startsWith('You review')).user).toContain('<request>\nAn old repairman fixing a carousel\n</request>');
+      const memory = await page.evaluate(() => JSON.parse(localStorage.getItem('ruvet.memory')));
+      expect(memory.feedback[0]).toMatchObject({ target: 'illustrious', fid: 50, missing: ['fixing a carousel', 'night fair'] });
+
+      await page.click('[data-view="test"]');
+      const panel = page.locator('#fidelity');
+      await expect(panel).toContainText('Illustrious');
+      await expect(panel.locator('tbody tr')).toHaveCount(1);
+      await expect(panel.locator('tbody tr')).toContainText('50%');
+      await expect(panel.locator('tbody tr')).toContainText('0 of 1');
+
+      // What was not shown as asked reaches the lessons, so later prompts can adjust.
+      await page.click('[data-view="memory"]');
+      await page.click('#memory [data-target="illustrious"] [data-m="learn"]');
+      await expect(page.locator('#memory [data-m="dellesson"]')).toHaveCount(2);
+      expect(app.calls.find((c) => c.system.startsWith('You maintain')).user).toContain('not shown as asked: fixing a carousel; night fair');
+    });
+
     test('reads the prompt embedded in an A1111 or ComfyUI PNG', async ({ page }) => {
       await page.setInputFiles('#file', { name: 'a1111.png', mimeType: 'image/png', buffer: pngWithText('parameters', '1girl, solo, red scarf\nNegative prompt: lowres, bad hands\nSteps: 28, Sampler: Euler a, CFG scale: 6') });
       await expect(page.locator('#input')).toHaveValue('positive: 1girl, solo, red scarf\nnegative: lowres, bad hands\nsettings: Steps: 28, Sampler: Euler a, CFG scale: 6');

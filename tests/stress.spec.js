@@ -18,7 +18,7 @@ for (const kind of ['web', 'artifact']) {
           if (system.startsWith('# SAPPHIRE VISION')) return hostile;
           if (system.includes('SAPPHIRE CRITIC')) return `**Verdict:** FIX ${XSS}\n#### 🟢 Positive\n\`\`\`text\n${XSS}\n\`\`\``;
           if (system.startsWith('You invent')) return JSON.stringify([XSS, XSS, XSS]);
-          if (system.startsWith('You review')) return JSON.stringify({ verdict: 'failed', issues: ['broken hands'], kept: [XSS], note: XSS });
+          if (system.startsWith('You review')) return JSON.stringify({ verdict: 'failed', issues: ['broken hands'], kept: [XSS], note: XSS, elements: [{ what: XSS, shown: 'no' }, { what: XSS, shown: XSS }, { what: 7, shown: 'yes' }] });
           if (system.startsWith('You maintain')) return JSON.stringify([XSS]);
         },
       });
@@ -34,6 +34,7 @@ for (const kind of ['web', 'artifact']) {
       await page.click('[data-view="memory"]');
       await page.fill('#memory [data-newlesson]', XSS).catch(() => {});
       await page.click('[data-view="library"]');
+      await page.click('[data-view="test"]');
       await page.click('[data-view="studio"]');
       await page.click('#optsBtn');
       expect(await injected(page)).toEqual({ ran: 0, imgs: 0 });
