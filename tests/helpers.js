@@ -57,7 +57,7 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 // `override(system, user, n)` may replace a reply: a string, or { status, message } for an HTTP error,
 // { network: true } for a failed connection, { stop, text } for a refusal / max_tokens, { delay } to stall first.
 // The web app (docs/) with the Claude API mocked. `calls` records every request.
-async function openWeb(page, { key = true, override } = {}) {
+async function openWeb(page, { key = true, override, url = '/' } = {}) {
   const calls = [];
   await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
   await page.route('https://api.anthropic.com/**', async (r) => {
@@ -76,7 +76,7 @@ async function openWeb(page, { key = true, override } = {}) {
     return r.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'text/event-stream' }, body: sse(text, o?.stop ?? 'end_turn') }).catch(() => {});
   });
   if (key) await page.addInitScript(() => { if (!localStorage.getItem('ruvet.settings')) localStorage.setItem('ruvet.settings', JSON.stringify({ apiKey: 'sk-ant-test' })); });
-  await page.goto('/');
+  await page.goto(url);
   return { kind: 'web', calls };
 }
 
