@@ -14,6 +14,10 @@
 ### Fixed
 - Pasting A1111 generation parameters into RUVET. (to check them locally) no longer counts the settings line as part of the negative.
 
+### Fixed (tag check)
+- Pony's `score_8_up`-style base tags and NoobAI's `very awa` / `worst aesthetic` are no longer reported as unknown tags.
+- A misspelling is suggested only for words of six letters or more whose first letter matches, so ordinary words are not taken for typos of a tag (*light* is not *night*). A one-word near miss (*feeling*, one letter from *feeding*) is a note to check, not a warning, so *Fix these findings* leaves it alone; a slip inside a phrase (*blonde hiar*) stays a warning.
+
 ### Added (tag check)
 - The lint checks tag and hybrid prompts against a bundled list of about 14,000 Danbooru tags (general and meta tags with 250+ posts, from the a1111-sd-webui-tagcomplete tag file). It names aliases the model never learned as captions (*longhair → long hair*), likely misspellings with the nearest real tag (*blonde hiar → blonde hair*), and, once, any other tag it does not know (names, artists and series are not in the list, so this is a note, not a warning). Character names and LoRA triggers from the kit are skipped. The list loads on first use (about 260 KB, cached offline) and earlier results are re-checked when it arrives. `tools/build_tags.py` rebuilds it.
 

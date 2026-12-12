@@ -106,6 +106,19 @@ test('names, LoRA triggers and the TAG_FIXED prompt raise no tag findings', asyn
   expect(messages(await lint('tsubaki3', 'A girl with longhair and blonde hiar stands by a window.'))).not.toContain('Danbooru');
 });
 
+test('model base tags are not reported, and common words are not taken for typos', async () => {
+  const tagMsgs = async (t, p, n = '') => (await lint(t, p, n)).items.filter((i) => i.cat === 'tags').map((i) => i.m).join('\n');
+  expect(await tagMsgs('pony', 'score_9, score_8_up, score_7_up, source_anime, rating_safe, 1girl, solo, smile', 'score_6, score_5, score_4, source_pony, source_furry')).toBe('');
+  expect(await tagMsgs('noobai', 'masterpiece, best quality, newest, absurdres, highres, very awa, year 2024, 1girl, solo', 'worst quality, worst aesthetic')).toBe('');
+  // One letter from a tag, but a word of its own: no misspelling warning (at most the note on unknown tags).
+  const words = await tagMsgs('illustrious', '1girl, light, angle, feeling');
+  expect(words).not.toContain('misspellings');
+  expect(words).toContain('Check the spelling: feeling → feeding');
+  // A doubled letter in a word Danbooru files under another name leads to that name.
+  expect(await tagMsgs('illustrious', '1girl, smilling')).toContain('smilling → smile');
+  expect((await lint('illustrious', '1girl, feeling')).items.find((i) => i.m.startsWith('Check the spelling')).lv).toBe('info');
+});
+
 for (const kind of ['web', 'artifact']) {
   test(`the ${kind} version loads the tag list and re-checks results when it arrives`, async ({ page }) => {
     await open(kind, page);
