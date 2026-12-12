@@ -128,6 +128,7 @@ details.sec > summary { cursor: pointer; font-size: 12.5px; color: var(--dim); p
 .actions { display: flex; gap: 6px; margin: 10px 0 0; flex-wrap: wrap; }
 .actions.after { align-items: center; padding-top: 10px; border-top: 1px dashed var(--line); }
 .albl { font-size: 11.5px; color: var(--dim); margin-right: 2px; }
+.sug { margin: 6px 0 2px; align-items: center; } .sug:empty { display: none; } .sug .chip { font: 12.5px var(--mono); }
 .quick { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 8px; }
 .quick svg { width: 16px; height: 16px; margin-right: 6px; }
 @media (min-width: 700px) { .quick { display: none; } }
@@ -15036,8 +15037,46 @@ function relintAll() {
   for (const run of chat.runs) for (const [t, out] of Object.entries(run.outs)) {
     if (out.stage !== 'done' || targetInfo(t).pack === 'DESCRIPTION') continue;
     const b = finalBlocks(out);
-    if (b.pos) { out.lint = lint(t, b.pos, b.neg, run.meta); paint(run); }
+    if (!b.pos) continue;
+    out.lint = lint(t, b.pos, b.neg, run.meta);
+    // Repainting the card being edited would replace the text box under the user's cursor: refresh its lint instead.
+    if (editing?.run === run) editInput(); else paint(run);
   }
+}
+// Tag completion for the editor: the partial tag before the cursor, and the list's tags that start with it, most used first.
+function tagAt(text, at) {
+  const start = text.lastIndexOf(',', at - 1) + 1;
+  const lead = text.slice(start, at).match(/^[\s(]*/)[0].length, from = start + lead, word = text.slice(from, at);
+  if (word.length < 2 || word.length > 60 || /[:<>()[\]{}|\\]/.test(word)) return null;
+  const tail = text.slice(at).match(/^[^,:()<>\n]*/)[0].replace(/\s+$/, '');
+  return { from, to: at + tail.length, word: word.toLowerCase().replace(/_/g, ' ') };
+}
+function suggestTags(word, max = 6) {
+  if (!TAGS || !word || word.length < 2) return [];
+  const out = [], inner = [];
+  for (const t of TAGS.known) {
+    if (t === word) continue;
+    if (t.startsWith(word)) { out.push(t); if (out.length >= max) break; }
+    else if (word.length >= 3 && inner.length < max && t.includes(' ' + word)) inner.push(t);
+  }
+  // A known other name (longhair) offers the tag the model learned (long hair).
+  if (out.length < max) for (const [a, t] of TAGS.alias) if (a.startsWith(word) && !out.includes(t)) { out.push(t); if (out.length >= max) break; }
+  return [...new Set([...out, ...inner])].slice(0, max);
+}
+function sugHTML() {
+  const el = $(editing?.field === 'neg' ? 'edNeg' : 'edPos');
+  if (!el || targetInfo(editing.target).pack === 'DESCRIPTION') return '';
+  const tok = tagAt(el.value, el.selectionStart), list = tok ? suggestTags(tok.word) : [];
+  return list.length ? `<span class="albl">Tags</span>${list.map((t) => `<button class="chip" data-act="sug" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}` : '';
+}
+function applyTag(tag) {
+  const el = $(editing?.field === 'neg' ? 'edNeg' : 'edPos'); if (!el) return;
+  const tok = tagAt(el.value, el.selectionStart); if (!tok) return;
+  // At the end of the text a ", " follows, ready for the next tag; before a comma, a weight or a bracket nothing does.
+  const after = el.value.slice(tok.to), end = /^\s*$/.test(after) ? ', ' : /^\s*[,:)]/.test(after) ? '' : ', ';
+  el.value = el.value.slice(0, tok.from) + tag + end + after.replace(/^\s+$/, '');
+  const at = tok.from + tag.length + end.length;
+  el.focus(); el.setSelectionRange(at, at); editInput();
 }
 
 function lint(target, pos, neg, meta) {
@@ -15141,7 +15180,7 @@ function lint(target, pos, neg, meta) {
 
 window.RUVET_LINT = lint; // exposed for tests
 // Internals for the fuzz tests; nothing in the app reads this.
-window.RUVET_TEST = { tagsReady: () => ensureTags(), infotext, verdictOf, diffTokens, nudgeWeight, parseMd, extractBlocks, parseJSON, lint, oneLine, esc, cleanChat, cleanPrefs, cleanMemory, cleanKit, cleanLibrary, memoryBlock: (t) => memoryBlock(t), splitPasted: (t) => splitPasted(t), readPngPrompt: (f) => readPngPrompt(f), restoreData: (d) => restoreData(d), openChat: (id) => openChat(id), setView: (v) => setView(v), state: () => ({ chat, memory, library, kit, prefs }) };
+window.RUVET_TEST = { tagsReady: () => ensureTags(), infotext, tagAt, suggestTags, verdictOf, diffTokens, nudgeWeight, parseMd, extractBlocks, parseJSON, lint, oneLine, esc, cleanChat, cleanPrefs, cleanMemory, cleanKit, cleanLibrary, memoryBlock: (t) => memoryBlock(t), splitPasted: (t) => splitPasted(t), readPngPrompt: (f) => readPngPrompt(f), restoreData: (d) => restoreData(d), openChat: (id) => openChat(id), setView: (v) => setView(v), state: () => ({ chat, memory, library, kit, prefs }) };
 
 // ---------- memory: what earlier sessions taught, frozen into each chat when it starts ----------
 function memoryBlock(target) {
@@ -15479,6 +15518,7 @@ function editorHTML(run, target, out) {
     + `<label class="elbl" for="edPos">Positive</label><textarea id="edPos" class="edit pos" rows="5" spellcheck="false" autocomplete="off">${esc(d.pos)}</textarea>`
     + (tagged ? '<div class="wrow"><button class="btn" data-act="wdown" aria-label="Lower the weight of the tag at the cursor">Weight −</button><button class="btn" data-act="wup" aria-label="Raise the weight of the tag at the cursor">Weight +</button><small>on the tag at the cursor · Ctrl+↑ / Ctrl+↓ on a keyboard</small></div>' : '')
     + `<label class="elbl" for="edNeg">Negative</label><textarea id="edNeg" class="edit neg" rows="2" spellcheck="false" autocomplete="off">${esc(d.neg)}</textarea>`
+    + (tagged ? '<div id="edSug" class="sug chips wrap"></div>' : '')
     + `<div id="edLint" aria-live="polite">${editLintHTML(target, d, run.meta)}</div>`
     + `<div class="actions"><button class="btn primary" data-act="edsave" title="Ctrl+Enter">Save edits</button><button class="btn" data-act="edcancel" title="Esc">Cancel</button>${out.edit ? '<button class="btn" data-act="edreset">Back to Claude\'s version</button>' : ''}</div></div>`;
 }
@@ -15991,6 +16031,7 @@ function editInput() {
   if (!editing) return;
   editing.draft = { pos: $('edPos').value, neg: $('edNeg').value };
   $('edLint').innerHTML = editLintHTML(editing.target, editing.draft, editing.run.meta);
+  if ($('edSug')) $('edSug').innerHTML = sugHTML();
 }
 function editNudge(delta) {
   const el = $(editing?.field === 'neg' ? 'edNeg' : 'edPos'); if (!el) return;
@@ -15998,12 +16039,19 @@ function editNudge(delta) {
   if (!r) return toast('Put the cursor on a tag first');
   el.value = r.text; el.focus(); el.setSelectionRange(r.start, r.end); editInput();
 }
-thread.addEventListener('focusin', (e) => { if (editing && (e.target.id === 'edPos' || e.target.id === 'edNeg')) editing.field = e.target.id === 'edNeg' ? 'neg' : 'pos'; });
+thread.addEventListener('focusin', (e) => {
+  if (!editing || (e.target.id !== 'edPos' && e.target.id !== 'edNeg')) return;
+  editing.field = e.target.id === 'edNeg' ? 'neg' : 'pos';
+  if ($('edSug')) $('edSug').innerHTML = sugHTML();
+});
 thread.addEventListener('keydown', (e) => {
   if (e.target.id !== 'edPos' && e.target.id !== 'edNeg') return;
   // Ctrl/Cmd+Enter saves the edit, Escape cancels it: the same as the buttons under the editor.
   const key = (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) ? 'edsave' : e.key === 'Escape' ? 'edcancel' : '';
   if (key) { e.preventDefault(); return e.target.closest('.run')?.querySelector(`[data-act="${key}"]`)?.click(); }
+  // Tab takes the first tag suggestion while one is shown; otherwise it moves focus as usual.
+  const first = e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && $('edSug')?.querySelector('[data-act="sug"]');
+  if (first) { e.preventDefault(); return applyTag(first.dataset.tag); }
   if (!(e.ctrlKey || e.metaKey) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
   if (targetInfo(editing.target).pack === 'DESCRIPTION') return;
   e.preventDefault(); editing.field = e.target.id === 'edNeg' ? 'neg' : 'pos'; editNudge(e.key === 'ArrowUp' ? 0.1 : -0.1);
@@ -16037,13 +16085,15 @@ thread.addEventListener('click', (e) => {
   else if (act === 'edit') {
     if (running) return toast('Wait for the run to finish');
     const was = editing?.run; editing = { run, target, draft: { pos: b.pos, neg: b.neg }, field: 'pos' };
+    if (targetInfo(target).pack !== 'DESCRIPTION') ensureTags();
     if (was && was !== run) paint(was);
     paint(run); requestAnimationFrame(() => requestAnimationFrame(() => $('edPos')?.focus()));
   }
   else if (act === 'wup' || act === 'wdown') editNudge(act === 'wup' ? 0.1 : -0.1);
+  else if (act === 'sug') applyTag(e.target.closest('[data-tag]').dataset.tag);
   else if (act === 'edcancel') { editing = null; paint(run); }
   else if (act === 'edsave' || act === 'edreset') {
-    const base = baseBlocks(out), d = act === 'edreset' ? base : { pos: $('edPos').value.trim(), neg: $('edNeg').value.trim() };
+    const base = baseBlocks(out), d = act === 'edreset' ? base : { pos: $('edPos').value.trim().replace(/\s*,$/, ''), neg: $('edNeg').value.trim().replace(/\s*,$/, '') };
     if (!d.pos) return toast('The positive prompt cannot be empty');
     if (d.pos === base.pos && d.neg === base.neg) delete out.edit; else out.edit = { pos: d.pos, neg: d.neg };
     const f = finalBlocks(out); out.lint = lint(target, f.pos, f.neg, run.meta);

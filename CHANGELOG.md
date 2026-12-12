@@ -5,6 +5,7 @@
 ### Changed (interface)
 - Result actions are in two rows: copying, editing and saving first, then *After you render* with *Review render*, *Worked* and *Failed*, so the order of the steps is visible. *Worked* and *Failed* tell screen readers which one is on.
 - In the editor, Ctrl+Enter (Cmd+Enter on a Mac) saves and Escape cancels.
+- Tag completion in the editor for tag and hybrid models: the partial tag at the cursor gets up to six Danbooru tags that start with it, most used first (an alias such as *longh* offers *long hair*). Tap one, or press Tab for the first; a weight around the tag is kept.
 - When the tag list arrives, only the results it changes are repainted; the thread no longer jumps to the bottom.
 
 ### Added (A1111 export)
