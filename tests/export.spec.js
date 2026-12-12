@@ -29,6 +29,20 @@ for (const kind of ['web', 'artifact']) {
       await expect.poll(() => page.evaluate(() => window.__copied.at(-1).split('\n')[0])).toBe(`${TAG_FIXED}, rain`);
     });
 
+    test('an edited prompt with {a|b} choices lists and copies its variations', async ({ page }) => {
+      await onlyTarget(page, 'illustrious');
+      await send(page, 'An old repairman fixing a carousel', 1);
+      await expect(page.locator('.vars')).toHaveCount(0);
+      await page.click('[data-act="edit"]');
+      await page.locator('#edPos').fill(`${TAG_FIXED}, {red|blue} scarf, {smile|}`);
+      await page.click('[data-act="edsave"]');
+      await expect(page.locator('.vars summary')).toHaveText('Variations — 4 prompts from {a|b}');
+      await page.locator('.vars summary').click();
+      await expect(page.locator('.vars li')).toHaveCount(4);
+      await page.click('[data-act="copyvars"]');
+      await expect.poll(() => page.evaluate(() => window.__copied.at(-1))).toBe([`${TAG_FIXED}, red scarf, smile`, `${TAG_FIXED}, red scarf`, `${TAG_FIXED}, blue scarf, smile`, `${TAG_FIXED}, blue scarf`].join('\n'));
+    });
+
     test('description models have no A1111 button', async ({ page }) => {
       await send(page, 'An old repairman fixing a carousel', 1);
       await expect(page.locator('[data-act="copyp"]')).toBeVisible();
@@ -52,4 +66,19 @@ test('the parameters follow the model, the aspect and the kit LoRAs, and read ba
   expect(r.noob).toBe('masterpiece, 1boy\nNegative prompt: lowres\nSteps: 28, Sampler: Euler a, CFG scale: 5, Size: 1024x1024');
   // Pasting infotext into RUVET. (to check it locally) leaves the settings line out of the negative.
   expect(r.back).toEqual({ pos: 'masterpiece, 1boy', neg: 'lowres' });
+});
+
+test('{a|b} choices expand into every combination', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'pure logic: one viewport is enough');
+  await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
+  await page.goto('/');
+  const r = await page.evaluate(() => {
+    const E = window.RUVET_TEST.expandVariants;
+    return { six: E('1girl, {red|blue|green} scarf, {smile|}, night'), capped: E('x' + ' {a|b}'.repeat(30)), none: E('1girl, smile'), nested: E('{a|{b|c}}') };
+  });
+  expect(r.six).toEqual({ total: 6, list: ['1girl, red scarf, smile, night', '1girl, red scarf, night', '1girl, blue scarf, smile, night', '1girl, blue scarf, night', '1girl, green scarf, smile, night', '1girl, green scarf, night'] });
+  expect(r.capped.total).toBe(2 ** 30);
+  expect(r.capped.list).toHaveLength(100);
+  expect(r.none).toBeNull();
+  expect(r.nested.list).toEqual(['{a|b}', '{a|c}']);
 });
