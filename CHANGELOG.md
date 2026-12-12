@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (render fidelity)
+- *Review render* now also gets the user's request and checks each thing it states (subject, action, props, place, time, light, named effects) in the rendered image: shown, reduced or hidden, or missing. The review shows a fidelity score and names what is missing.
+- The Test view has a *Render fidelity* panel: per model, the number of reviewed renders, the average fidelity, how many showed everything, and what goes missing more than once. This is measured on real renders; the prompt test below it measures only the prompt text.
+- What was not shown as asked goes into each model's results, so learned lessons and later prompts can adjust.
+
 ### Security (web app)
 - The web app now carries a Content-Security-Policy: scripts only from the site itself, no eval, network calls only to the site and api.anthropic.com. A script injected from elsewhere cannot run or send the stored API key anywhere.
 - Fonts (Inter, Space Grotesk, JetBrains Mono, latin and latin-ext) are served from `docs/fonts/` instead of Google Fonts, so the app makes no third-party requests and keeps its fonts offline. The artifact still loads them from Google Fonts, as claude.ai decides its own policy.
