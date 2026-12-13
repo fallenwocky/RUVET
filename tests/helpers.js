@@ -69,8 +69,10 @@ async function openWeb(page, { key = true, override, models, url = '/' } = {}) {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
     const path = new URL(r.request().url()).pathname;
     if (r.request().method() === 'GET' && path.startsWith('/v1/models/')) {
-      const id = decodeURIComponent(path.slice('/v1/models/'.length)), apiKey = r.request().headers()['x-api-key'];
-      lookups.push({ id, key: apiKey, headers: r.request().headers() });
+      // headers() leaves out credential headers such as x-api-key; allHeaders() has them all.
+      const headers = await r.request().allHeaders();
+      const id = decodeURIComponent(path.slice('/v1/models/'.length)), apiKey = headers['x-api-key'];
+      lookups.push({ id, key: apiKey, headers });
       let o = models?.(id, apiKey, lookups.length);
       if (o?.delay) { await new Promise((res) => setTimeout(res, o.delay)); o = o.then; }
       if (o?.network) return r.abort('failed').catch(() => {});
