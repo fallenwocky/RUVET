@@ -50,6 +50,8 @@ To run your own copy, publish `artifact/ruvet.html` as a Claude artifact that de
 3. After a minute the site is at `https://<user>.github.io/RUVET/`. Every push to `main` updates it.
 4. Open it and enter an Anthropic API key in Settings. The key stays in that browser and is sent only to `api.anthropic.com`.
 
+No key yet? Press *Watch a recorded run* on the first screen, or open the site with `?demo` at the end of the address: the first example plays on Illustrious and Flux from recorded replies, through the real lint and critic step, with no Claude call and no cost.
+
 Publishing makes the page public, but not your key or your data: each visitor uses their own key, and chats, library and memory stay in each visitor's browser. Any other static HTTPS host (Netlify, Cloudflare Pages, your own server) works the same way: upload the contents of `docs/`.
 
 To install it on a phone: Android/Chrome *Add to Home screen*, iOS/Safari *Share → Add to Home Screen*.

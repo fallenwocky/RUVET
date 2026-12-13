@@ -1,9 +1,36 @@
 // Backend for the web app: calls the Claude API from the browser with the user's own key.
 import Anthropic from './vendor/anthropic.js';
+import * as DEMO from './demo.js';
 
 // Models that accept the server-side refusal fallback.
 const FALLBACK_MODELS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2']);
 const prompts = new Map();
+
+// The recorded demo (demo.js): before a key is entered, the example idea plays back recorded replies, with no Claude
+// call. It lasts for the browser tab; opening the app with ?demo starts it too, so a link can go straight to it.
+const DEMO_FLAG = 'ruvet.demo';
+const demoOn = () => { try { return sessionStorage.getItem(DEMO_FLAG) === '1'; } catch { return false; } };
+try { if (new URLSearchParams(location.search).has('demo')) sessionStorage.setItem(DEMO_FLAG, '1'); } catch { /* storage blocked: no demo */ }
+class DemoStop extends Error {}
+const DEMO_ONLY = 'The demo only plays the recorded example. Enter your Anthropic API key in Settings to use your own ideas.';
+const wait = (ms, signal) => new Promise((res, rej) => {
+  if (signal?.aborted) return rej(new DemoStop());
+  const t = setTimeout(res, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); rej(new DemoStop()); }, { once: true });
+});
+async function demoAsk({ system, turns, onText, signal }) {
+  const user = turns.at(-1)?.text ?? '';
+  // Only the first compile and its critic pass: a follow-up, a render review or any other idea needs Claude.
+  if (turns.length !== 1 || !user.includes(DEMO.IDEA)) throw new Error(DEMO_ONLY);
+  let text;
+  if (system.includes('SAPPHIRE CRITIC')) text = DEMO.criticReply((user.match(/^Target model: (\S+)/) || [])[1]);
+  else if (system.startsWith('# SAPPHIRE VISION ARCHITECT')) text = DEMO.compileReply((user.match(/^model: (\S+)/m) || [])[1]);
+  else throw new Error(DEMO_ONLY);
+  // Streamed in pieces, as a real reply would be, so the stepper and the streaming text show.
+  const step = Math.ceil(text.length / 14);
+  for (let i = step; i < text.length + step; i += step) { await wait(70, signal); onText(text.slice(0, i)); }
+  return { text, raw: text, truncated: false, refused: false, usage: null };
+}
 
 window.RUVET_START({
   about: 'Web app — calls the Claude API with your own Anthropic API key. Usage is billed to that key.',
@@ -21,7 +48,12 @@ window.RUVET_START({
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   },
-  needs: (cfg) => (cfg.apiKey ? null : 'Enter your Anthropic API key in Settings to start'),
+  needs: (cfg) => (cfg.apiKey || demoOn() ? null : 'Enter your Anthropic API key in Settings to start'),
+  demo: {
+    idea: DEMO.IDEA, targets: DEMO.TARGETS,
+    start() { try { sessionStorage.setItem(DEMO_FLAG, '1'); return true; } catch { return false; } },
+    active: (cfg) => !cfg.apiKey && demoOn(),
+  },
   async loadPart(name) {
     if (!prompts.has(name)) {
       const r = await fetch(`prompts/sapphire/${name}.txt`);
@@ -36,6 +68,7 @@ window.RUVET_START({
     return r.text();
   },
   async ask({ cfg, system, turns, onText, signal, quick }) {
+    if (!cfg.apiKey) return demoAsk({ system, turns, onText, signal });
     const client = new Anthropic({ apiKey: cfg.apiKey, dangerouslyAllowBrowser: true });
     const messages = turns.map((t) => {
       if (t.role === 'assistant') return { role: 'assistant', content: t.raw ?? t.text };
@@ -71,7 +104,7 @@ window.RUVET_START({
   },
   // null means the user cancelled; anything else is a message to show.
   describeError(e) {
-    if (e instanceof Anthropic.APIUserAbortError) return null;
+    if (e instanceof Anthropic.APIUserAbortError || e instanceof DemoStop) return null;
     if (e instanceof Anthropic.AuthenticationError) return 'Invalid API key. Check it in Settings.';
     if (e instanceof Anthropic.PermissionDeniedError) return 'This key has no access to the selected model. Try another model in Settings.';
     if (e instanceof Anthropic.NotFoundError) return 'Model not found. Pick another model in Settings.';
