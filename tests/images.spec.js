@@ -135,3 +135,38 @@ test.describe('when the app opens no picker', () => {
     await expect(page.locator('[data-act="review"]')).toHaveAttribute('for', 'reviewFile');
   });
 });
+
+// Several renders of one prompt: each is reviewed, the best is kept and only it counts in memory.
+for (const kind of ['web', 'artifact']) {
+  test(`${kind}: several renders are reviewed and the best one is kept`, async ({ page }) => {
+    // Render 1 shows a third of the request, render 2 all of it, render 3 two thirds.
+    const shown = [['yes', 'no', 'no'], ['yes', 'yes', 'yes'], ['yes', 'yes', 'no']];
+    let n = 0;
+    const override = (system, user) => {
+      if (!system.startsWith('You review a rendered image')) return undefined;
+      const s = shown[n++ % 3];
+      return JSON.stringify({ verdict: s.includes('no') ? 'failed' : 'worked', issues: s.includes('no') ? ['broken hands'] : [], kept: [], note: `render ${n}`,
+        elements: [{ what: 'old repairman', shown: s[0] }, { what: 'fixing a carousel', shown: s[1] }, { what: 'night fair', shown: s[2] }] });
+    };
+    const app = await open(kind, page, { override });
+    await send(page, 'An old repairman fixing a carousel at a night fair', 1);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act="review"]')]);
+    expect(chooser.isMultiple()).toBe(true);
+    await chooser.setFiles([file('a.png', 'image/png'), file('b.png', 'image/png'), file('c.png', 'image/png')]);
+    const review = page.locator('.review');
+    await expect(review).toContainText('Best of 3 renders: render 2 is shown and counted');
+    await expect(review).toContainText('worked');
+    await expect(review).toContainText('fidelity 100%');
+    await expect(review.locator('.bestof .kept')).toHaveText('2: worked · 100%');
+    await expect(review).toContainText('1: failed · 33%');
+    expect(app.calls.filter((c) => c.system.startsWith('You review')).length).toBe(3);
+    const memory = await page.evaluate(() => JSON.parse(localStorage.getItem('ruvet.memory')));
+    expect(memory.feedback).toHaveLength(1);
+    expect(memory.feedback[0]).toMatchObject({ verdict: 'worked', fid: 100 });
+    // The kept review survives a reload (which opens a new chat, so the old one is opened from the list).
+    await page.reload();
+    await expect(page.locator('#chats .open').first()).toBeAttached();
+    await page.evaluate(() => document.querySelector('#chats .open').click());
+    await expect(page.locator('.review')).toContainText('Best of 3 renders: render 2 is shown and counted');
+  });
+}

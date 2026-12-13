@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added (best of several renders)
+- *Review render* takes up to four renders of the same prompt at once. Each is reviewed in turn (one Claude call per render), the one that shows the most of your request is kept, then a pass, then the fewest breaks, and only that one counts in memory. The review lists how every render did, and it is kept across reloads.
+
 ### Added (variations)
 - `{a|b}` choices in an edited prompt, as in the dynamic prompts extension: the result shows how many prompts they make, lists them, and *Copy all, one per line* copies up to 100 for A1111's *Prompts from file or textbox* script. An empty choice (`{smile|}`) drops the slot and its comma. Midjourney is left alone, since it expands `{a, b}` itself.
 
