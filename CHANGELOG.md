@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added (banned list)
+- The house style's *Banned* field (Memory tab) is now also checked by the lint, on every model: a result that uses a banned word or tag gets a warning, and *Fix these findings* removes it. Entries are comma-separated, whole words only, and `*` stands for any letters inside a word (`cat *` catches *cat ears* and *cat tail*). Changing the list re-checks the results already in the chat. No Claude call.
+
 ### Added (best of several renders)
 - *Review render* takes up to four renders of the same prompt at once. Each is reviewed in turn (one Claude call per render), the one that shows the most of your request is kept, then a pass, then the fewest breaks, and only that one counts in memory. The review lists how every render did, and it is kept across reloads.
 

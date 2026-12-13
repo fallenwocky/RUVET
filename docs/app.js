@@ -41,7 +41,7 @@ const EXAMPLES = [
   { mode: 'discuss', text: 'An underwater library — where does the idea break?' },
 ];
 const VIEWS = ['studio', 'library', 'kit', 'memory', 'test'];
-const HOUSE = [['palette', 'Palette', 'e.g. cold blues, one warm accent'], ['motifs', 'Motifs', 'e.g. old electronics, rain'], ['banned', 'Banned', 'e.g. neon, cat ears'], ['signature', 'Signature', 'e.g. one red object in every scene']];
+const HOUSE = [['palette', 'Palette', 'e.g. cold blues, one warm accent'], ['motifs', 'Motifs', 'e.g. old electronics, rain'], ['banned', 'Banned', 'e.g. neon, cat *, lens flare'], ['signature', 'Signature', 'e.g. one red object in every scene']];
 const HELPERS_RAW = {
   spark: 'You invent picture ideas for an anime/illustration prompt compiler. Reply with only a JSON array of 5 strings. Each string is one sentence of at most 22 words describing one frozen moment: a specific subject, a specific place, and one plausible, unexpected contrast that is cheap to draw (no crowds, no complex hand actions). Make the five differ in subject, setting, mood and time of day. Avoid stock imagery: no cherry blossoms, glowing eyes, lone figure on a rooftop, angel wings. Write in the language of the theme if one is given, otherwise English.',
   lessons: 'You maintain calibration lessons for an image-prompt compiler. You get the existing lessons and a list of render results the user reported for one image model (what worked, what failed and how). Reply with only a JSON array of at most 8 strings. Each string is one concrete, actionable rule of at most 22 words about staging, framing, hands, characters, background, light or style on this model. Keep existing lessons the results do not contradict, merge duplicates, and add only rules that at least one result supports. Do not mention concepts or subjects from the results.',
@@ -440,10 +440,11 @@ function tagFindings(T, tags, negTags, skip) {
   if (unknown.size) out.push(['info', `Not in the Danbooru tag list (fine for names, artists and series; otherwise the model may not know it): ${list(unknown, 6)}`]);
   return out;
 }
-function relintAll() {
+function relintAll(all = false) {
   // Repaint only the cards that changed, in place, so the thread does not jump to the bottom.
+  // The tag list only matters to tag models; a change to the house style's banned list matters to all of them.
   for (const run of chat.runs) for (const [t, out] of Object.entries(run.outs)) {
-    if (out.stage !== 'done' || targetInfo(t).pack === 'DESCRIPTION') continue;
+    if (out.stage !== 'done' || (!all && targetInfo(t).pack === 'DESCRIPTION')) continue;
     const b = finalBlocks(out);
     if (!b.pos) continue;
     out.lint = lint(t, b.pos, b.neg, run.meta);
@@ -487,6 +488,16 @@ function applyTag(tag) {
   el.focus(); el.setSelectionRange(at, at); editInput();
 }
 
+// The house style's Banned field (Memory tab) as a list: comma-separated, at most four words each; "*" stands for any
+// letters inside one word, so "cat *" catches cat ears and cat tail. Prose that the style helper wrote simply never matches.
+function bannedList() {
+  return String(memory.house.banned ?? '').toLowerCase().split(/[,;\n]/).map((x) => x.replace(/_/g, ' ').trim().replace(/\s+/g, ' '))
+    .filter((x) => x.split(' ').length <= 4 && x.replace(/[^a-z0-9]/g, '').length >= 2).slice(0, 30);
+}
+function bannedHits(low) {
+  const flat = low.replace(/_/g, ' ');
+  return bannedList().filter((b) => new RegExp('(^|[^a-z0-9])' + b.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-z0-9-]*') + '([^a-z0-9]|$)').test(flat));
+}
 function lint(target, pos, neg, meta) {
   const pack = targetInfo(target).pack, L = [], low = pos.toLowerCase();
   const add = (lv, m, cat = 'dialect') => L.push({ lv, m, cat });
@@ -499,6 +510,8 @@ function lint(target, pos, neg, meta) {
   }
   const has = (w) => new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(low);
   const found = (list) => list.filter(has);
+  const banned = bannedHits(low);
+  if (banned.length) add('warn', `Your house style bans: ${banned.join(', ')}`, 'house');
   const weights = [...pos.matchAll(/\(([^()]+):(\d(?:\.\d+)?)\)/g)];
   const pseudo = found(['perfect anatomy', 'perfect hands', 'correct anatomy', 'detailed hands', 'five fingers', 'anatomically correct']);
   if (pseudo.length) add('error', `Anatomy pseudo-terms do not fix anatomy: ${pseudo.join(', ')}`);
@@ -786,7 +799,7 @@ async function learnStyle() {
   const s = parseJSON(res);
   if (!isObj(s)) throw new Error('not an object');
   for (const [k] of HOUSE) if (typeof s[k] === 'string' && s[k].trim()) memory.house[k] = oneLine(s[k]);
-  saveMemory(); toast('House style updated from your library');
+  saveMemory(); relintAll(true); toast('House style updated from your library');
 }
 async function helper(system, text, opts = {}) {
   if (running) { toast('Stop the current run first'); return null; }
@@ -1591,7 +1604,7 @@ $('library').addEventListener('click', (e) => {
     renderLibrary();
   }
 });
-$('memory').addEventListener('change', (e) => { const k = e.target.dataset.house; if (k) { memory.house[k] = e.target.value.trim(); saveMemory(); } });
+$('memory').addEventListener('change', (e) => { const k = e.target.dataset.house; if (k) { memory.house[k] = e.target.value.trim(); saveMemory(); if (k === 'banned') relintAll(true); } });
 $('memory').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-m]'), a = btn?.dataset.m; if (!a) return;
   const target = e.target.closest('[data-target]')?.dataset.target;

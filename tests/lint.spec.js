@@ -1,6 +1,6 @@
 // The deterministic lint, called directly. It must stay silent on the packs' own demo prompts.
 const { test, expect } = require('@playwright/test');
-const { open, toggleTarget, TAG_FIXED } = require('./helpers');
+const { open, toggleTarget, send, TAG_FIXED } = require('./helpers');
 
 test.skip(({ isMobile }) => isMobile, 'pure logic: one viewport is enough');
 
@@ -130,3 +130,29 @@ for (const kind of ['web', 'artifact']) {
     await expect(page.locator('.lint')).toContainText('longhair → long hair');
   });
 }
+
+test('the house style banned list is checked word for word, with * for any letters', async ({ page }) => {
+  await page.evaluate(() => { window.RUVET_TEST.state().memory.house.banned = 'neon, cat *, lens_flare, a, red and white things that look like candy canes or barber poles'; });
+  const r = await lint('illustrious', TAG_FIXED + ', neon lights, cat ears, lens flare', 'lowres');
+  const m = r.items.find((i) => i.cat === 'house');
+  expect(m).toMatchObject({ lv: 'warn', m: 'Your house style bans: neon, cat *, lens flare' });
+  // Whole words only, and prose or one-letter entries never match.
+  expect((await lint('illustrious', TAG_FIXED + ', neonate, category', 'lowres')).items.filter((i) => i.cat === 'house')).toEqual([]);
+  expect((await lint('flux', 'A neon sign hums over a wet street.')).items.find((i) => i.cat === 'house').m).toBe('Your house style bans: neon');
+  await page.evaluate(() => { window.RUVET_TEST.state().memory.house.banned = ''; });
+  expect((await lint('illustrious', TAG_FIXED + ', neon lights', 'lowres')).items.filter((i) => i.cat === 'house')).toEqual([]);
+});
+
+test('changing the banned list re-checks the results already in the chat', async ({ page }) => {
+  const app = await open('web', page);
+  await toggleTarget(page, 'illustrious');
+  await toggleTarget(page, 'tsubaki3');
+  await send(page, 'An old repairman fixing a carousel', 1);
+  await expect(page.locator('#thread')).not.toContainText('house style bans');
+  await page.click('[data-view="memory"]');
+  await page.fill('#memory [data-house="banned"]', 'carousel, lantern');
+  await page.locator('#memory [data-house="banned"]').dispatchEvent('change');
+  await page.click('[data-view="studio"]');
+  await expect(page.locator('.lint')).toContainText('Your house style bans: carousel, lantern');
+  expect(app.calls.length).toBeGreaterThan(0);
+});

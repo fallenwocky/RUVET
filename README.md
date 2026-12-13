@@ -92,7 +92,7 @@ Every request runs through these stages, shown as a stepper on each result:
 ## Everything else
 
 - **Several models from one idea** — up to four per request, each with its own tab and conversation branch.
-- **Memory across chats** — per-model lessons (condensed from your render results, editable), house style (typed, or inferred from your saved prompts) and a diversity ledger so new chats do not repeat recent lens, light, palette and staging.
+- **Memory across chats** — per-model lessons (condensed from your render results, editable), house style (typed, or inferred from your saved prompts; its *Banned* words are also checked by the lint, with `*` for any letters) and a diversity ledger so new chats do not repeat recent lens, light, palette and staging.
 - **Creative direction** — force a lens or a tension type, set boldness, or *Spark* five concept seeds from a theme.
 - **Kit** — recurring characters (identity, outfit, notes) and LoRAs (trigger, weight, type, base), picked per request.
 - **Edit and diff** — edit any final prompt with the lint updating as you type, move a tag's weight with *Weight ±* or Ctrl+↑/↓ as in A1111, complete tags from the Danbooru list as you type (tap a suggestion or press Tab), and see exactly which tags or words the critic (or you) removed and added.
