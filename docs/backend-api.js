@@ -101,9 +101,9 @@ window.RUVET_START({
     { id: 'provider', label: 'Writes the prompts', type: 'select', def: savedKey || demoOn() ? 'anthropic' : 'offline', options: [
       ['anthropic', 'Claude API (your key, paid)'], ['local', 'Local model (Ollama, LM Studio, free)'], ['offline', 'Offline, no model (free, basic)']],
     cards: {
-      anthropic: ['Claude API', 'Best quality · paid, your own key'],
-      local: ['Local model', 'Free · runs on your computer'],
-      offline: ['Offline', 'Free · basic rules, no model'],
+      anthropic: ['Claude API', 'Best quality, with your own API key', 'Paid'],
+      local: ['Local model', 'Runs on your computer: Ollama, LM Studio', 'Free'],
+      offline: ['Offline', 'Rules only, no model; instant', 'Free, basic'],
     } },
     { id: 'apiKey', when: ['anthropic'], label: 'Anthropic API key', type: 'password', placeholder: 'sk-ant-…', hint: 'Stored only on this device and sent only to api.anthropic.com. Get a key at console.anthropic.com' },
     { id: 'model', when: ['anthropic'], label: 'Claude model', type: 'select', def: 'claude-opus-5-5', options: [

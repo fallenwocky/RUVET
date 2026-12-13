@@ -25,7 +25,7 @@
     fields: [
       { id: 'provider', label: 'Writes the prompts', type: 'select', def: 'claude', options: [['claude', 'Claude (your account)'], ['offline', 'Offline, no model (free, basic)']],
         hint: 'A local model (Ollama, LM Studio) works in the web app only: this view cannot reach your computer.',
-        cards: { claude: ['Claude', 'Best quality · your Claude account'], offline: ['Offline', 'Free · basic rules, no model'] } },
+        cards: { claude: ['Claude', 'Best quality, on your Claude account', 'Your plan'], offline: ['Offline', 'Rules only, no model; instant', 'Free, basic'] } },
       { id: 'tier', when: ['claude'], label: 'Claude quality', type: 'select', def: 'default', hint: 'Replies draw on your own Claude usage; no API key is needed.',
         options: [['default', 'Balanced (recommended)'], ['complex', 'Most capable (slower)'], ['quick', 'Fast (shallower)']] }],
     name: (cfg) => (isOffline(cfg) ? 'offline' : 'Claude'),
