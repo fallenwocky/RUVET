@@ -36,7 +36,9 @@ function reply(system, user) {
   if (system.startsWith('You review a rendered image')) return JSON.stringify({ verdict: 'failed', issues: ['broken hands', 'not a real issue'], kept: ['lighting', 'scarf'], note: 'Park the left hand; the grip on the rail fused.',
     // Only with the user's request: two malformed entries that the app must drop.
     elements: user.includes('<request>') ? [{ what: 'old repairman', shown: 'yes' }, { what: 'fixing a carousel', shown: 'partly' }, { what: 'night fair', shown: 'no' }, { what: '', shown: 'yes' }, 'junk'] : [] });
-  return compileReply((user.match(/model: (\S+)/) || [])[1] || 'tsubaki3');
+  if (system.startsWith('# SAPPHIRE VISION ARCHITECT')) return compileReply((user.match(/model: (\S+)/) || [])[1] || 'tsubaki3');
+  // A system prompt the mock does not know (a new helper in docs/app.js): fail loudly instead of answering as the compiler.
+  throw new Error(`tests/helpers.js reply(): no mocked reply for the system prompt starting "${system.slice(0, 60)}"`);
 }
 
 function sse(text, stop = 'end_turn') {
