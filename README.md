@@ -78,7 +78,7 @@ To run your own copy, publish `artifact/ruvet.html` as a Claude artifact that de
 1. On GitHub, open *Settings → Pages*.
 2. Under *Build and deployment*, choose *Deploy from a branch*, then branch `main` and folder `/docs`, and press *Save*.
 3. After a minute the site is at `https://<user>.github.io/RUVET/`. Every push to `main` updates it.
-4. Open it and enter an Anthropic API key in Settings. The key stays in that browser and is sent only to `api.anthropic.com`.
+4. Open it and enter an Anthropic API key in Settings. The key stays in that browser and is sent only to `api.anthropic.com`. *Test key* in Settings checks the key and the chosen model before the first run; the check uses no tokens, so it costs nothing.
 
 No key yet? Press *Watch a recorded run* on the first screen, or open the site with `?demo` at the end of the address: the first example plays on Illustrious and Flux from recorded replies, through the real lint and critic step, with no Claude call and no cost.
 
@@ -176,7 +176,7 @@ Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z
 
 ## Cost and privacy
 
-- A full pipeline run is two Claude calls per target model (compile and critic); turn off *critic + auto-fix* to make it one. Render reviews and *Spark* are one call each. The web app shows the tokens each result used.
+- A full pipeline run is two Claude calls per target model (compile and critic); turn off *critic + auto-fix* to make it one. Render reviews and *Spark* are one call each. Before each run the web app shows a rough cost range for one send at the chosen model's list prices (from the size of what it would send and a typical reply length), and after it the tokens each result used, as the API reported them.
 - Chats, library, kit, memory and settings stay in your browser. The web app sends your API key only to `api.anthropic.com`; backups never include it. Its security policy lets the page load scripts only from its own site and talk only to that site and `api.anthropic.com`, and its fonts are served from the site too. The artifact version uses the viewer's own Claude account and stores nothing outside their browser.
 
 ## Development

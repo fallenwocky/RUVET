@@ -378,6 +378,33 @@ test.describe('how each API failure reads to the user', () => {
   });
 });
 
+test.describe('Test key with a hostile or odd Models API reply', () => {
+  for (const [name, reply, shown] of [
+    ['a display name carrying markup', { type: 'model', id: 'claude-opus-5-5', display_name: XSS }, XSS.slice(0, 60)],
+    ['a display name that is not text', { type: 'model', id: 'claude-opus-5-5', display_name: { a: 1 } }, 'claude-opus-5-5'],
+    ['a reply with no fields at all', {}, 'claude-opus-5-5'],
+    ['a very long display name', { display_name: 'Claude '.repeat(500) }, 'Claude '.repeat(500).trim().slice(0, 60)],
+  ]) {
+    test(`${name} is shown as plain, short text`, async ({ page }) => {
+      await openWeb(page, { models: () => reply });
+      await page.click('#setBtn');
+      await page.click('#keyTestBtn');
+      await expect(page.locator('#keyStatus')).toHaveText(`Key works: ${shown} is available to it. This check costs nothing.`);
+      expect(await injected(page)).toEqual({ ran: 0, imgs: 0 });
+    });
+  }
+  test('a lookup that never answers can be left: closing Settings and sending still works', async ({ page }) => {
+    const app = await openWeb(page, { models: () => ({ delay: 60_000 }) });
+    await page.click('#setBtn');
+    await page.click('#keyTestBtn');
+    await expect(page.locator('#keyStatus')).toHaveText('Checking…');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#settings')).toBeHidden();
+    await send(page, 'An idea', 1);
+    expect(compiles(app.calls)).toHaveLength(1);
+  });
+});
+
 test.describe('blocked storage and extreme screens', () => {
   test('the app loads and runs with localStorage throwing and no IndexedDB', async ({ page }) => {
     await page.addInitScript(() => {

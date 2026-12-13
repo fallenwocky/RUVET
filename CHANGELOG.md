@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added (first launch in the web app)
+- *Test key* in Settings checks the key and model typed in the dialog, saved or not, with one lookup on the Models API. It uses no tokens, so it costs nothing, and a wrong key, a model the key cannot use, a rate limit or no connection each get their own message.
+- A rough cost per send above the input: a low–high range at the selected model's list prices, counting every call the send would make (each target model, with or without the critic). It follows the idea, an attached image, the chat so far, the effort setting and the model. Each result still shows the tokens the API reported.
+
 ### Added (repository)
 - README: a *Try it* table (demo, artifact, web app, command line), a table of what RUVET. does that similar tools don't, and short answers to common questions. A Turkish README (`README.tr.md`).
 - `SECURITY.md`: what is kept where, and how to report a problem privately.

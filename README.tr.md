@@ -52,6 +52,8 @@ GitHub Action olarak her bulgu, pull request içinde ilgili dosyanın üzerinde 
 
 ## Gizlilik
 
+Web uygulamasında Ayarlar'daki *Test key* düğmesi anahtarı ve seçili modeli ilk çalıştırmadan önce dener; bu deneme token harcamaz, ücretsizdir. Her çalıştırmadan önce, seçili modelin liste fiyatlarıyla bir gönderimin kabaca ne tutacağı da gösterilir.
+
 Sohbetler, kütüphane, hafıza ve ayarlar tarayıcında kalır. API anahtarı yalnızca `api.anthropic.com` adresine gönderilir ve yedeklere hiç girmez. Ayrıntılar [SECURITY.md](SECURITY.md) içinde.
 
 ## Geliştirme ve lisans

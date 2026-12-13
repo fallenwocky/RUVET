@@ -527,6 +527,47 @@ function historyFor(target, upto) {
   }
   return turns;
 }
+// ---------- rough cost before a run ----------
+// What one send would cost at the selected model's list prices, as a low–high range. Input is counted from the text that
+// would be sent (about 3.5 characters a token); output is a typical reply length for the effort setting, thinking included.
+// The low end assumes the system prompt is already cached; the high end that it is written to the cache and the replies run long.
+const CHARS_PER_TOKEN = 3.5, IMAGE_TOKENS = 1600;
+const REPLY = { low: [800, 3000], medium: [1500, 6000], high: [3000, 12000] }, CRITIC_REPLY = [500, 3000];
+async function estimateSend(text, image) {
+  const price = backend.price?.(cfg);
+  if (!price) return null;
+  const [outLo, outHi] = REPLY[cfg.effort] ?? REPLY.medium, tok = (s) => s.length / CHARS_PER_TOKEN;
+  let lo = 0, hi = 0, calls = 0;
+  const cost = (sys, rest, out, cached) => ((sys * (cached ? price.cacheRead : price.cacheWrite)) + rest * price.in + out * price.out) / 1e6;
+  for (const t of prefs.targets) {
+    const sys = chat.sys?.[t] ?? { build: cfg.build === 'universal' ? 'UNIVERSAL' : targetInfo(t).build, mem: memoryBlock(t) };
+    const sysTok = tok(await loadBuild(sys.build) + sys.mem);
+    const history = historyFor(t).reduce((n, h) => n + tok(h.text ?? ''), 0);
+    const rest = history + tok(compose(text, { ...prefs, cast: kit.chars.filter((c) => prefs.chars.includes(c.id)), loras: kit.loras.filter((l) => prefs.loras.includes(l.id)) }, t, !!image, notesFor(t))) + (image ? IMAGE_TOKENS : 0);
+    lo += cost(sysTok, rest, outLo, true); hi += cost(sysTok, rest, outHi, false); calls++;
+    if (prefs.full) {
+      const critTok = tok(await backend.loadPart('critic')), asked = tok(text);
+      lo += cost(critTok, outLo / 2 + asked, CRITIC_REPLY[0], true); hi += cost(critTok, outHi / 2 + asked, CRITIC_REPLY[1], false); calls++;
+    }
+  }
+  return { lo, hi, calls, label: price.label };
+}
+const usd = (n) => (n < 0.01 ? '< $0.01' : `$${n.toFixed(2)}`);
+let estSeq = 0, estTimer = 0;
+function updateEstimate() {
+  clearTimeout(estTimer);
+  estTimer = setTimeout(async () => {
+    const seq = ++estSeq, el = $('costEst');
+    let e = null;
+    try { e = await estimateSend($('input').value.trim(), pendingImage); } catch { e = null; }
+    if (seq !== estSeq) return;
+    el.hidden = !e;
+    if (!e) return;
+    const range = usd(e.lo) === usd(e.hi) ? usd(e.hi) : e.lo < 0.01 ? `up to ${usd(e.hi)}` : `${usd(e.lo)}–${usd(e.hi)}`;
+    el.textContent = `Rough cost per send: ${range} · ${e.calls} ${e.calls === 1 ? 'call' : 'calls'} on ${e.label}`;
+  }, 250);
+}
+
 const ask = (req) => backend.ask({ cfg, signal: ctl?.signal, ...req, onText: req.onText ?? (() => {}) });
 
 // ---------- the pipeline: compile → lint → critic → fix ----------
@@ -594,7 +635,7 @@ async function send(over) {
   if (!over) { input.value = ''; autosize(); setImage(null); $('sparks').hidden = true; }
   running = true; startedAt = Date.now(); ctl = new AbortController(); setBusy(true); renderThread();
   for (const t of meta.targets) { if (ctl.signal.aborted) break; await pipeline(run, t); }
-  running = false; ctl = null; setBusy(false);
+  running = false; ctl = null; setBusy(false); updateEstimate();
   if (!Object.keys(run.outs).length) {
     // Nothing usable came back: roll the run back and return the text to the composer.
     chat.runs.pop(); chat.fb = fbBefore; if (!over) { input.value = text; autosize(); setImage(image); }
@@ -836,6 +877,7 @@ function editorHTML(run, target, out) {
     + `<div class="actions"><button class="btn primary" data-act="edsave" title="Ctrl+Enter">Save edits</button><button class="btn" data-act="edcancel" title="Esc">Cancel</button>${out.edit ? '<button class="btn" data-act="edreset">Back to Claude\'s version</button>' : ''}</div></div>`;
 }
 function renderThread() {
+  updateEstimate(); // the history a send would replay may have changed (new chat, run added or removed)
   dirty.clear(); // a full render supersedes any queued repaint, which would otherwise replace a card the user has just focused
   if (!chat.runs.length) {
     const need = backend.needs(cfg), demo = backend.demo?.active(cfg);
@@ -1148,7 +1190,7 @@ function syncControls() {
   const names = prefs.targets.map((t) => targetInfo(t).label);
   $('optsText').textContent = [names.length > 2 ? `${names.length} models` : names.join(' + '), prefs.rating, prefs.aspect, prefs.lens && `lens: ${prefs.lens}`, prefs.tension && `tension: ${prefs.tension}`, prefs.bold !== 'balanced' && prefs.bold, (prefs.chars.length + prefs.loras.length) && `${prefs.chars.length + prefs.loras.length} from kit`, prefs.full ? 'critic on' : 'critic off'].filter(Boolean).join(' · ');
   $('opts').hidden = !prefs.optsOpen; $('optsBtn').setAttribute('aria-expanded', prefs.optsOpen);
-  store.set('ruvet.prefs', prefs);
+  store.set('ruvet.prefs', prefs); updateEstimate();
 }
 function autosize() { const t = $('input'); t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight + 2, 160)}px`; }
 // Images are downscaled to the API's useful size and re-encoded as JPEG. Phones are where this fails most:
@@ -1185,7 +1227,7 @@ async function readImage(file) {
 }
 const imageFail = (e) => toast(e?.user ? e.message : 'Could not read the image');
 const NO_IMAGES = 'Images cannot be sent to Claude in this view. Prompts embedded in PNGs are still read. To send images, open RUVET in a browser on claude.ai, or use the web app.';
-function setImage(img) { pendingImage = img; $('attach').hidden = !img; if (img) $('attach').querySelector('img').src = `data:${img.media_type};base64,${img.data}`; }
+function setImage(img) { pendingImage = img; updateEstimate(); $('attach').hidden = !img; if (img) $('attach').querySelector('img').src = `data:${img.media_type};base64,${img.data}`; }
 async function renderChats() {
   const all = (await idb('readonly', (s) => s.getAll()).catch(() => [])).filter((c) => isObj(c) && safeId(c.id)).sort((a, b) => (+b.updated || 0) - (+a.updated || 0));
   $('chats').innerHTML = all.length ? all.map((c) =>
@@ -1214,6 +1256,7 @@ function openSettings() {
   $('setFields').innerHTML = (backend.about ? `<p class="about">${esc(backend.about)}</p>` : '') + backend.fields.map((f) => `<label class="field">${esc(f.label)}${f.type === 'select'
     ? `<select id="f-${f.id}">${f.options.map(([v, l]) => `<option value="${v}"${cfg[f.id] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
     : `<input id="f-${f.id}" type="${f.type}" autocomplete="off" placeholder="${esc(f.placeholder ?? '')}" value="${esc(cfg[f.id] ?? '')}">`}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</label>`).join('');
+  if (backend.testKey) $('setFields').insertAdjacentHTML('beforeend', '<div class="keytest"><button type="button" id="keyTestBtn" class="btn" title="Looks up the selected model with this key. It uses no tokens, so it costs nothing.">Test key</button><span id="keyStatus" role="status"></span></div>');
   armed.clear(); $('wipeBtn').textContent = 'Delete all data';
   $('settings').showModal();
 }
@@ -1239,7 +1282,7 @@ $('toggles').addEventListener('click', (e) => { const b = e.target.closest('[dat
 $('optsBtn').addEventListener('click', () => { prefs.optsOpen = !prefs.optsOpen; syncControls(); });
 for (const k of ['rating', 'aspect', 'variants', 'lens', 'tension', 'bold']) $(k).addEventListener('change', (e) => { prefs[k] = e.target.value; syncControls(); });
 const desktop = matchMedia('(hover: hover) and (pointer: fine)');
-$('input').addEventListener('input', autosize);
+$('input').addEventListener('input', () => { autosize(); updateEstimate(); });
 $('input').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing) return;
   if (e.ctrlKey || e.metaKey || (desktop.matches && !e.shiftKey)) {
@@ -1485,10 +1528,22 @@ $('chats').addEventListener('click', async (e) => {
   closeDrawer(); renderChats();
 });
 $('setBtn').addEventListener('click', openSettings);
+// Test key: checks the values in the dialog as they are now, saved or not, with a free lookup.
+let keySeq = 0;
+$('setFields').addEventListener('input', () => { keySeq++; const st = $('keyStatus'); if (st) { st.textContent = ''; st.className = ''; } });
+$('setFields').addEventListener('click', async (e) => {
+  const btn = e.target.closest('#keyTestBtn'); if (!btn) return;
+  const draft = { ...cfg }; for (const f of backend.fields) draft[f.id] = $('f-' + f.id).value.trim();
+  const seq = ++keySeq, st = $('keyStatus'), show = (cls, text) => { if (seq === keySeq) { st.className = cls; st.textContent = text; } };
+  btn.disabled = true; show('', 'Checking…');
+  try { const r = await backend.testKey(draft); show('ok', `Key works: ${r.label} is available to it. This check costs nothing.`); }
+  catch (err) { show('bad', backend.describeError(err) ?? 'Check stopped.'); }
+  finally { btn.disabled = false; }
+});
 $('setForm').addEventListener('submit', (e) => {
   e.preventDefault();
   for (const f of backend.fields) cfg[f.id] = $('f-' + f.id).value.trim();
-  store.set('ruvet.settings', cfg); $('settings').close(); toast('Saved');
+  store.set('ruvet.settings', cfg); $('settings').close(); toast('Saved'); updateEstimate();
   if (!chat.runs.length) renderThread();
 });
 $('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').close(); });
