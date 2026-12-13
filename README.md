@@ -129,7 +129,7 @@ It does far less than a model. It does not stage the scene, choose a light sourc
    - Running the web app on your own computer (`npm run serve`, `http://localhost:8080`): plain `ollama serve` (or the Ollama app) is enough, as Ollama accepts pages on `127.0.0.1` and `localhost` by default. If it refuses, add the address as below.
    - Using the published site: allow its address, e.g. `OLLAMA_ORIGINS=https://fallenwocky.github.io ollama serve` (your own fork's `https://<user>.github.io`). With the Ollama desktop app, set `OLLAMA_ORIGINS` as a system environment variable and restart the app.
 3. In RUVET., pick *Local model*, choose *Ollama* and type the model name as `ollama list` shows it. The address defaults to `http://127.0.0.1:11434`.
-4. *Context size* (Ollama only): RUVET.'s instructions are long, and Ollama's default context is small on most GPUs, which silently cuts the start of the instructions. The app asks for 16k tokens by default; pick 32k if your GPU has room, or set `OLLAMA_CONTEXT_LENGTH` on the server.
+4. *Context size* (Ollama only, under *Advanced* in Settings, with the server address and key): RUVET.'s instructions are long, and Ollama's default context is small on most GPUs, which silently cuts the start of the instructions. The app asks for 16k tokens by default; pick 32k if your GPU has room, or set `OLLAMA_CONTEXT_LENGTH` on the server.
 
 ### Local model with LM Studio (or another OpenAI-compatible server)
 
