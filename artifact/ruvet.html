@@ -14973,9 +14973,24 @@ function changeHTML(before, after, target, label) {
 }
 // sd-dynamic-prompts' {a|b|c}: every combination, in order, at most `cap` of them. Only the innermost braces expand.
 // An empty choice ({smile|}) drops that slot, along with the comma it leaves behind.
+// One slot's choices. `{2$$a|b|c}` picks two of them (a, b · a, c · b, c) and `{1-2$$a|b|c}` one or two, in their order,
+// as in the dynamic prompts extension.
+function slotChoices(body) {
+  const m = body.match(/^\s*(\d{1,2})(?:\s*-\s*(\d{1,2}))?\s*\$\$/);
+  if (!m) return body.split('|').map((x) => x.trim());
+  const items = body.slice(m[0].length).split('|').map((x) => x.trim()).filter(Boolean);
+  const hi = Math.min(items.length, Math.max(+m[1], m[2] ? +m[2] : 0)), lo = Math.min(Math.max(1, +m[1]), hi), out = [];
+  const pick = (start, k, acc) => {
+    if (out.length >= 1000) return;
+    if (!k) { out.push(acc.join(', ')); return; }
+    for (let i = start; i <= items.length - k; i++) pick(i + 1, k - 1, [...acc, items[i]]);
+  };
+  for (let k = lo; k <= hi; k++) pick(0, k, []);
+  return out.length ? out : [''];
+}
 function expandVariants(text, cap = 100) {
   const slots = []; let last = 0;
-  for (const m of text.matchAll(/\{([^{}]*\|[^{}]*)\}/g)) { slots.push([text.slice(last, m.index)], m[1].split('|').map((x) => x.trim())); last = m.index + m[0].length; }
+  for (const m of text.matchAll(/\{([^{}]*\|[^{}]*)\}/g)) { slots.push([text.slice(last, m.index)], slotChoices(m[1])); last = m.index + m[0].length; }
   if (!slots.length) return null;
   slots.push([text.slice(last)]);
   const total = slots.reduce((n, o) => n * o.length, 1);

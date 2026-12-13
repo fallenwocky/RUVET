@@ -82,3 +82,18 @@ test('{a|b} choices expand into every combination', async ({ page, isMobile }) =
   expect(r.none).toBeNull();
   expect(r.nested.list).toEqual(['{a|b}', '{a|c}']);
 });
+
+test('{2$$a|b|c} picks several choices of one slot, as in dynamic prompts', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'pure logic: one viewport is enough');
+  await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
+  await page.goto('/');
+  const r = await page.evaluate(() => {
+    const E = window.RUVET_TEST.expandVariants;
+    return { two: E('1girl, {2$$red scarf|blue coat|green hat}, night'), range: E('{1-2$$rain|fog}'), toomany: E('{5$$a|b}'), spaced: E('{ 2 $$ a | | b }') };
+  });
+  expect(r.two).toEqual({ total: 3, list: ['1girl, red scarf, blue coat, night', '1girl, red scarf, green hat, night', '1girl, blue coat, green hat, night'] });
+  expect(r.range.list).toEqual(['rain', 'fog', 'rain, fog']);
+  // Asking for more than there are takes them all; empty choices are dropped.
+  expect(r.toomany.list).toEqual(['a, b']);
+  expect(r.spaced.list).toEqual(['a, b']);
+});
