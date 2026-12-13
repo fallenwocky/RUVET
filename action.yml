@@ -6,21 +6,21 @@ branding:
   color: blue
 inputs:
   model:
-    description: Target models, comma-separated (illustrious, noobai, pony, anima, anima_aesthetic, tsubaki3, flux, qwen-image, gpt-image, midjourney)
+    description: 'Target models, comma-separated (illustrious, noobai, pony, anima, anima_aesthetic, tsubaki3, flux, qwen-image, gpt-image, midjourney)'
     required: true
   files:
-    description: Files or glob patterns, separated by spaces or new lines (** reaches into folders)
+    description: 'Files or glob patterns, separated by spaces or new lines (** reaches into folders)'
     required: true
   banned:
-    description: Words to flag, as in RUVET's house style, e.g. "neon, lens flare, cat *"
+    description: 'Words to flag, as in RUVET''s house style, e.g. "neon, lens flare, cat *"'
     required: false
     default: ''
   fail-on:
-    description: Fail the step when a finding is at least this level: error, warn, info or never
+    description: 'Fail the step when a finding is at least this level: error, warn, info or never'
     required: false
     default: error
   tags:
-    description: Check tags against the bundled Danbooru tag list (true or false)
+    description: 'Check tags against the bundled Danbooru tag list (true or false)'
     required: false
     default: 'true'
 runs:
