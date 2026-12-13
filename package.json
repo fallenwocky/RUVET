@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "playwright test",
-    "check": "node --check docs/lint.js && node --check docs/app.js && node --check docs/backend-api.js && node --check docs/sw.js && node --check artifact/backend.js && node --check bin/ruvet-lint.js && python3 -m py_compile __init__.py ruvet_comfy/lint.py ruvet_comfy/nodes.py tests/python/parity.py tests/python/test_comfyui.py",
+    "check": "node --check docs/lint.js && node --check docs/offline.js && node --check docs/local.js && node --check docs/app.js && node --check docs/backend-api.js && node --check docs/sw.js && node --check artifact/backend.js && node --check bin/ruvet-lint.js && python3 -m py_compile __init__.py ruvet_comfy/lint.py ruvet_comfy/nodes.py tests/python/parity.py tests/python/test_comfyui.py",
     "check:artifact": "python3 artifact/build.py && git diff --exit-code -- artifact/ruvet.html",
     "build:artifact": "python3 artifact/build.py",
     "build:vendor": "esbuild tools/vendor-entry.js --bundle --format=esm --platform=browser --minify --outfile=docs/vendor/anthropic.js",

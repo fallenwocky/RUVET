@@ -19,6 +19,11 @@ async function toggleCritic(page) {
   await page.click('#toggles [data-toggle="full"]');
   await page.click('#optsBtn');
 }
+// With no key saved the app starts on the free offline provider; Test key and the cost line are for Claude only.
+async function openClaudeSettings(page) {
+  await page.click('#setBtn');
+  await page.selectOption('#f-provider', 'anthropic');
+}
 async function pickModel(page, model) {
   await page.click('#setBtn');
   await page.selectOption('#f-model', model);
@@ -28,7 +33,7 @@ async function pickModel(page, model) {
 test.describe('Test key', () => {
   test('checks the key and model typed in the dialog, before saving, with one Models API lookup and no Claude call', async ({ page }) => {
     const app = await openWeb(page, { key: false });
-    await page.click('.warnbox');
+    await openClaudeSettings(page);
     await page.fill('#f-apiKey', '  sk-ant-typed  ');
     await page.selectOption('#f-model', 'claude-sonnet-5-5');
     await page.click('#keyTestBtn');
@@ -45,7 +50,7 @@ test.describe('Test key', () => {
 
   test('with no key typed it asks for one and sends nothing', async ({ page }) => {
     const app = await openWeb(page, { key: false });
-    await page.click('#setBtn');
+    await openClaudeSettings(page);
     await page.click('#keyTestBtn');
     await expect(page.locator('#keyStatus')).toHaveText('Enter your Anthropic API key first.');
     await expect(page.locator('#keyStatus')).toHaveClass('bad');
@@ -141,15 +146,39 @@ test.describe('rough cost before a run', () => {
     await expect.poll(async () => (await estimate(page)).hi).toBeGreaterThan(long.hi);
   });
 
-  test('is hidden until a key is saved, while the recorded demo plays at no cost', async ({ page }) => {
+  test('is hidden on the free offline start and until a key is saved', async ({ page }) => {
     await openWeb(page, { key: false });
     await expect(page.locator('#optsText')).not.toBeEmpty();
     await page.waitForTimeout(600);
     await expect(page.locator('#costEst')).toBeHidden();
-    await page.click('#setBtn');
+    await openClaudeSettings(page);
     await page.fill('#f-apiKey', 'sk-ant-test');
     await page.click('#saveBtn');
     await expect(page.locator('#costEst')).toBeVisible();
+  });
+
+  test('a local model and offline mode cost nothing, so they show no cost line and no Test key', async ({ page }) => {
+    const app = await openWeb(page);
+    await estimate(page);
+    await page.click('#setBtn');
+    await expect(page.locator('#keyTestBtn')).toBeVisible();
+    await page.selectOption('#f-provider', 'local');
+    await expect(page.locator('#keyTestBtn')).toBeHidden();
+    await page.fill('#f-localModel', 'qwen3:14b');
+    await page.click('#saveBtn');
+    await expect(page.locator('#costEst')).toBeHidden();
+    await page.click('#setBtn');
+    await page.selectOption('#f-provider', 'offline');
+    await expect(page.locator('#keyTestBtn')).toBeHidden();
+    await page.click('#saveBtn');
+    await expect(page.locator('#costEst')).toBeHidden();
+    await page.click('#setBtn');
+    await page.selectOption('#f-provider', 'anthropic');
+    await expect(page.locator('#keyTestBtn')).toBeVisible();
+    await page.click('#saveBtn');
+    await estimate(page);
+    expect(app.lookups).toHaveLength(0);
+    expect(app.calls).toHaveLength(0);
   });
 
   test('stays in place after a run, and the run still reports the tokens the API gave', async ({ page }) => {

@@ -7,7 +7,7 @@
 
 [Türkçe](README.tr.md)
 
-**A prompt pipeline for anime and illustration image models.** Describe a picture, pick the image models you use, and RUVET. writes a prompt in each model's own dialect — then lints it, has a second pass audit and correct it, and learns from how your renders turned out. It runs the SAPPHIRE Vision Architect v15 prompt system on Claude. It does not generate images.
+**A prompt pipeline for anime and illustration image models.** Describe a picture, pick the image models you use, and RUVET. writes a prompt in each model's own dialect — then lints it, has a second pass audit and correct it, and learns from how your renders turned out. It runs the SAPPHIRE Vision Architect v15 prompt system on Claude, or for free on a local model (Ollama, LM Studio) or with a basic offline rule set that needs no model at all ([Run free](#run-free)). It does not generate images.
 
 <p align="center">
   <img src="screenshots/phone-studio.png" alt="A result on a phone: the pipeline stepper, dialect and lean checks, and the critic's corrected prompt" width="300">
@@ -19,6 +19,7 @@
 
 | You have | Do this | Cost |
 | --- | --- | --- |
+| Nothing to pay with | Open the web app and pick *Offline* on the first screen, or *Local model* if you run Ollama or LM Studio ([Run free](#run-free)) | free |
 | Nothing yet | Open the web app (see [Run the web app](#run-the-web-app)) and press *Watch a recorded run*, or add `?demo` to its address. The first example plays on Illustrious and Flux through the real lint and critic step | free, no key |
 | A Claude subscription | Open the [Claude artifact](#open-the-artifact) while signed in to claude.ai | your Claude plan |
 | An Anthropic API key | Publish `docs/` on GitHub Pages (four clicks, no build) or run `npm run serve`, then enter the key in Settings | per use, on your key |
@@ -40,25 +41,25 @@ As of December 2026, from each project's own documentation. [COMPARISON.md](COMP
 | Lints prompts outside its editor: command line, CI, PNG metadata, a ComfyUI node | ✓ | — | — | — | — | — |
 | Learns from your rendered images | ✓ | — | — | — | — | — |
 | Runs in a browser, nothing to install | ✓ | — | — | — | — | — |
-| Writes prompts offline, at no cost | — (needs Claude; lint and demo are free) | ✓ | — | — | ✓ | with a local model |
+| Writes prompts offline, at no cost | ✓ basic rules-only mode; full quality with a local model or Claude | ✓ | — | — | ✓ | with a local model |
 
 ## Which version?
 
-RUVET. comes in two versions built from the same code. They differ in how they reach Claude, not in what they do. **There is no separate mobile version:** both work on phones and on desktop.
+RUVET. comes in two versions built from the same code. They differ in how they reach a model, not in what they do. **There is no separate mobile version:** both work on phones and on desktop.
 
-| | **Claude artifact** — no key | **Web app** — your API key |
+| | **Claude artifact** — no key | **Web app** — your API key, a local model or offline |
 | --- | --- | --- |
 | Runs on | a claude.ai page | your own site (GitHub Pages) or your computer |
-| Pays for Claude | whoever opens it, from their own Claude plan | the Anthropic API key entered in Settings, per use |
-| Set-up | none: open the link while signed in to claude.ai | publish `docs/`, then enter a key |
+| Pays for Claude | whoever opens it, from their own Claude plan | the Anthropic API key entered in Settings, per use; nothing with a local model or offline |
+| Set-up | none: open the link while signed in to claude.ai | publish `docs/`, then enter a key or pick a free option |
 | Sharing | share the link; each person uses their own Claude | anyone who opens the site enters their own key |
-| Choosing the model | a quality tier: balanced, most capable, fast | a specific Claude model and thinking effort |
+| Choosing the model | a quality tier: balanced, most capable, fast; or offline | a specific Claude model and thinking effort, a local model, or offline |
 | Images on a phone | in the phone's browser; not in the Claude Android app, which opens no file picker | yes |
 | Token counts | not shown | shown on each result |
 | Home-screen app | no, it stays a claude.ai page | yes, it installs as an app (PWA) |
 | Source | `artifact/ruvet.html`, generated from `docs/` | `docs/` |
 
-**Pick the artifact** if you have a Claude subscription, want nothing to set up, or want to share RUVET. with others at no cost to you. **Pick the web app** if you have an API key, want to choose the exact model, or want it installed like an app.
+**Pick the artifact** if you have a Claude subscription, want nothing to set up, or want to share RUVET. with others at no cost to you. **Pick the web app** if you have an API key, want to run it free on your own computer's model, want to choose the exact model, or want it installed like an app.
 
 The Settings screen in either version says which one you are using.
 
@@ -79,7 +80,7 @@ To run your own copy, publish `artifact/ruvet.html` as a Claude artifact that de
 1. On GitHub, open *Settings → Pages*.
 2. Under *Build and deployment*, choose *Deploy from a branch*, then branch `main` and folder `/docs`, and press *Save*.
 3. After a minute the site is at `https://<user>.github.io/RUVET/`. Every push to `main` updates it.
-4. Open it and enter an Anthropic API key in Settings. The key stays in that browser and is sent only to `api.anthropic.com`. *Test key* in Settings checks the key and the chosen model before the first run; the check uses no tokens, so it costs nothing.
+4. Open it and pick what writes the prompts on the first screen: *Claude API* (enter an Anthropic API key in Settings; it stays in that browser and is sent only to `api.anthropic.com`), *Local model* or *Offline* (see [Run free](#run-free)). With Claude, *Test key* in Settings checks the key and the chosen model before the first run; the check uses no tokens, so it costs nothing.
 
 No key yet? Press *Watch a recorded run* on the first screen, or open the site with `?demo` at the end of the address: the first example plays on Illustrious and Flux from recorded replies, through the real lint and critic step, with no Claude call and no cost.
 
@@ -101,7 +102,48 @@ Neither version comes from an app store; both are web pages you can put on the h
 **Web app (API key, installs as an app)**
 1. Once `docs/` is published (see *Run the web app*), open the site in Chrome or Safari, e.g. `https://<user>.github.io/RUVET/`.
 2. Android: **⋮ → Install app** (or *Add to Home screen*). iPhone: **Share → Add to Home Screen**.
-3. It opens in its own window with its own icon. Enter an Anthropic API key in Settings on first use.
+3. It opens in its own window with its own icon. On first use, pick *Claude API* and enter a key, or a free option ([Run free](#run-free)).
+
+## Run free
+
+Claude gives the best prompts, but it is one option. The web app's first screen (and *Settings → Writes the prompts*) offers three:
+
+| | Quality | Cost | Needs |
+| --- | --- | --- | --- |
+| **Claude API** | best | per use, on your key | an Anthropic API key |
+| **Local model** | good with a capable model; varies | free | Ollama or LM Studio running on your computer |
+| **Offline** | basic | free | nothing |
+
+The [Claude artifact](#open-the-artifact) offers Claude and Offline. A local model works in the web app only, since the artifact's page cannot reach your computer.
+
+### Offline, no model
+
+A rule-based compiler in the browser (`docs/offline.js`): it reads your idea, keeps the words Danbooru knows, and fills in each model's fixed parts (quality and rating tags, the standard negative, framing, light and style sentences, Midjourney parameters). The lint runs on it as usual and the critic step is the lint's safe fix. It is instant, gives the same prompt for the same idea every time, and sends nothing anywhere.
+
+It does far less than a model. It does not stage the scene, choose a light source or invent a story, so the prompt says what you typed and little more. *Spark* works (from fixed word lists), and audit and repair of a pasted prompt apply the lint's safe fixes (repair also adds negatives for what you say broke). Discuss mode, image analysis and render reviews need a model, and say so.
+
+### Local model with Ollama
+
+1. Install [Ollama](https://ollama.com) and pull a model that follows long instructions well, for example `ollama pull qwen3:14b` (about 9 GB; on a smaller GPU try `qwen3:8b`). Larger models follow RUVET.'s format better; very small ones often break it.
+2. Start the server so the page may call it:
+   - Running the web app on your own computer (`npm run serve`, `http://localhost:8080`): plain `ollama serve` (or the Ollama app) is enough, as Ollama accepts pages on `127.0.0.1` and `localhost` by default. If it refuses, add the address as below.
+   - Using the published site: allow its address, e.g. `OLLAMA_ORIGINS=https://fallenwocky.github.io ollama serve` (your own fork's `https://<user>.github.io`). With the Ollama desktop app, set `OLLAMA_ORIGINS` as a system environment variable and restart the app.
+3. In RUVET., pick *Local model*, choose *Ollama* and type the model name as `ollama list` shows it. The address defaults to `http://127.0.0.1:11434`.
+4. *Context size* (Ollama only, under *Advanced* in Settings, with the server address and key): RUVET.'s instructions are long, and Ollama's default context is small on most GPUs, which silently cuts the start of the instructions. The app asks for 16k tokens by default; pick 32k if your GPU has room, or set `OLLAMA_CONTEXT_LENGTH` on the server.
+
+### Local model with LM Studio (or another OpenAI-compatible server)
+
+1. In LM Studio, load a model, open the *Developer* (server) tab, turn on *Enable CORS*, and start the server.
+2. In RUVET., pick *Local model*, choose *OpenAI-compatible server*, type the model's identifier as LM Studio shows it, and leave the address at `http://127.0.0.1:1234/v1` unless you changed the port. Set the context length when you load the model in LM Studio (16k or more).
+3. llama.cpp's `llama-server` and other servers with a `/v1/chat/completions` endpoint work the same way; an optional key field is sent only to that address.
+
+Notes:
+- Only your own computer is reached over plain `http`; any other address must be `https`. The page's security policy lets it talk to `localhost` and `127.0.0.1` on any port and to nothing else besides its own site and `api.anthropic.com`, so a server elsewhere on your network is not reachable from the published page.
+- Some browsers ask before a public site may talk to your own computer (Chrome's *local network access* prompt); allow it for the RUVET. page. Safari may refuse plain-`http` local addresses from an `https` page: then run the web app locally with `npm run serve`.
+- Reasoning models' `<think>` sections are hidden. Images go to the model as well, so image analysis and render reviews work with a vision model (for example `qwen2.5vl` or `gemma3`); others return an error.
+- The token counts shown on results come from the server.
+
+**Why not a model inside the browser (WebLLM)?** It downloads several gigabytes into each browser, needs WebGPU, runs with a short context window that RUVET.'s instructions do not fit in, and the models small enough to run that way follow the report format poorly. Ollama or LM Studio use the same open models with your GPU, a longer context and one download for every app.
 
 ## The pipeline
 
@@ -182,12 +224,13 @@ The node's Python (`ruvet_comfy/`) is a copy of `docs/lint.js`; a test runs both
 
 ## How it differs from similar tools
 
-Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z-tipo-extension) and [sd-danbooru-tags-upsampler](https://github.com/p1atdev/sd-danbooru-tags-upsampler) expand a prompt with a small local model, and tag builders such as [danbooru-diffusion-prompt-builder](https://github.com/wfjsw/danbooru-diffusion-prompt-builder) help you pick tags by hand. RUVET. plans the picture before writing it, scores how likely the render is to break, audits and corrects its own output, writes the same idea for tag, hybrid and description models, and adjusts to your render results. In exchange it needs Claude, and it does not generate images. The table under [What it does that similar tools don't](#what-it-does-that-similar-tools-dont) sums it up; [COMPARISON.md](COMPARISON.md) compares it with each tool in detail.
+Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z-tipo-extension) and [sd-danbooru-tags-upsampler](https://github.com/p1atdev/sd-danbooru-tags-upsampler) expand a prompt with a small local model, and tag builders such as [danbooru-diffusion-prompt-builder](https://github.com/wfjsw/danbooru-diffusion-prompt-builder) help you pick tags by hand. RUVET. plans the picture before writing it, scores how likely the render is to break, audits and corrects its own output, writes the same idea for tag, hybrid and description models, and adjusts to your render results. In exchange its best results need Claude or a capable local model (the offline mode is basic), and it does not generate images. The table under [What it does that similar tools don't](#what-it-does-that-similar-tools-dont) sums it up; [COMPARISON.md](COMPARISON.md) compares it with each tool in detail.
 
 ## Questions
 
 - **Does it make images?** No. It writes the prompt; you render it in A1111, Forge, ComfyUI, Midjourney or wherever you usually do, and give the render back for review.
-- **Do I need a GPU?** No. Claude does the writing; the lint runs in the browser, in Node or inside ComfyUI.
+- **Do I need a GPU?** No. Claude or the offline mode does the writing; only a local model runs on your own GPU. The lint runs in the browser, in Node or inside ComfyUI.
+- **Can I use it without paying?** Yes: *Offline* needs nothing, and *Local model* uses Ollama or LM Studio on your computer. See [Run free](#run-free).
 - **Where does my API key go?** It stays in your browser and is sent only to `api.anthropic.com`. Backups never include it. See [SECURITY.md](SECURITY.md).
 - **Why does the web app need GitHub Pages or a server?** Browsers do not run module scripts or an offline cache from a file opened straight from disk. Pages is free and takes four clicks; after that it is a normal site and installs as an app.
 - **Which Claude model?** In the web app, any of those listed in Settings; the recommended one is preselected. The artifact uses a quality tier of your Claude plan.
@@ -195,8 +238,8 @@ Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z
 
 ## Cost and privacy
 
-- A full pipeline run is two Claude calls per target model (compile and critic); turn off *critic + auto-fix* to make it one. Render reviews and *Spark* are one call each. Before each run the web app shows a rough cost range for one send at the chosen model's list prices (from the size of what it would send and a typical reply length), and after it the tokens each result used, as the API reported them.
-- Chats, library, kit, memory and settings stay in your browser. The web app sends your API key only to `api.anthropic.com`; backups never include it. Its security policy lets the page load scripts only from its own site and talk only to that site and `api.anthropic.com`, and its fonts are served from the site too. The artifact version uses the viewer's own Claude account and stores nothing outside their browser.
+- A full pipeline run is two model calls per target model (compile and critic); turn off *critic + auto-fix* to make it one. Render reviews and *Spark* are one call each. With Claude, before each run the web app shows a rough cost range for one send at the chosen model's list prices (from the size of what it would send and a typical reply length); a local model and offline mode cost nothing, so they show none. After a run it shows the tokens each result used.
+- Chats, library, kit, memory and settings stay in your browser. The web app sends your API key only to `api.anthropic.com`; backups never include it. With a local model, requests go only to the address you set, and an optional local key only there. Its security policy lets the page load scripts only from its own site and talk only to that site, `api.anthropic.com` and your own computer (`localhost`, `127.0.0.1`), and its fonts are served from the site too. Offline mode sends nothing. The artifact version uses the viewer's own Claude account and stores nothing outside their browser.
 
 ## Development
 

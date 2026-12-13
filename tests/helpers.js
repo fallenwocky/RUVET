@@ -36,7 +36,9 @@ function reply(system, user) {
   if (system.startsWith('You review a rendered image')) return JSON.stringify({ verdict: 'failed', issues: ['broken hands', 'not a real issue'], kept: ['lighting', 'scarf'], note: 'Park the left hand; the grip on the rail fused.',
     // Only with the user's request: two malformed entries that the app must drop.
     elements: user.includes('<request>') ? [{ what: 'old repairman', shown: 'yes' }, { what: 'fixing a carousel', shown: 'partly' }, { what: 'night fair', shown: 'no' }, { what: '', shown: 'yes' }, 'junk'] : [] });
-  return compileReply((user.match(/model: (\S+)/) || [])[1] || 'tsubaki3');
+  if (system.startsWith('# SAPPHIRE VISION ARCHITECT')) return compileReply((user.match(/model: (\S+)/) || [])[1] || 'tsubaki3');
+  // A system prompt the mock does not know (a new helper in docs/app.js): fail loudly instead of answering as the compiler.
+  throw new Error(`tests/helpers.js reply(): no mocked reply for the system prompt starting "${system.slice(0, 60)}"`);
 }
 
 function sse(text, stop = 'end_turn') {
@@ -99,11 +101,51 @@ async function openWeb(page, { key = true, override, models, url = '/' } = {}) {
   return { kind: 'web', calls, lookups };
 }
 
+// A model server on this computer, mocked: Ollama's /api/chat (NDJSON) or an OpenAI-compatible /v1/chat/completions
+// (server-sent events). Replies come from reply() above, after a <think> block the app must drop. `override` as for
+// openWeb: a string, { status, message }, { network: true }, { stop: 'length', text } for a cut reply, { think } to
+// replace the thinking. `calls` records every request.
+const LOCAL_BASE = { ollama: 'http://127.0.0.1:11434', openai: 'http://127.0.0.1:1234' };
+const pieces = (text) => text.match(/[\s\S]{1,40}/g) ?? [];
+function ndjson(text, stop) {
+  return pieces(text).map((c) => JSON.stringify({ model: 'mock', message: { role: 'assistant', content: c }, done: false }) + '\n').join('')
+    + JSON.stringify({ model: 'mock', message: { role: 'assistant', content: '' }, done: true, done_reason: stop === 'length' ? 'length' : 'stop', prompt_eval_count: 4000, eval_count: 300 }) + '\n';
+}
+function sseOpenAI(text, stop) {
+  const ev = (o) => `data: ${JSON.stringify(o)}\n\n`;
+  return ev({ choices: [{ index: 0, delta: { role: 'assistant' } }] }) + pieces(text).map((c) => ev({ choices: [{ index: 0, delta: { content: c } }] })).join('')
+    + ev({ choices: [{ index: 0, delta: {}, finish_reason: stop === 'length' ? 'length' : 'stop' }], usage: { prompt_tokens: 4000, completion_tokens: 300 } }) + 'data: [DONE]\n\n';
+}
+async function mockLocal(page, { kind = 'ollama', override } = {}) {
+  const calls = [];
+  await page.route(`${LOCAL_BASE[kind]}/**`, async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    const body = JSON.parse(r.request().postData()), last = body.messages.at(-1);
+    const system = body.messages[0].content, user = typeof last.content === 'string' ? last.content : last.content.filter((c) => c.type === 'text').map((c) => c.text).join('');
+    calls.push({ url: r.request().url(), system, user, body, headers: r.request().headers() });
+    const o = override?.(system, user, calls.length);
+    if (o?.network) return r.abort('failed');
+    if (o?.status) return r.fulfill({ status: o.status, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify({ error: o.message ?? 'mock error' }) });
+    const text = (o?.think ?? '<think>Planning the prompt: subject, place, light.</think>\n') + (typeof o === 'string' ? o : o?.text ?? reply(system, user));
+    return r.fulfill({ status: 200, headers: { ...CORS, 'content-type': kind === 'ollama' ? 'application/x-ndjson' : 'text/event-stream' }, body: kind === 'ollama' ? ndjson(text, o?.stop) : sseOpenAI(text, o?.stop) }).catch(() => {});
+  });
+  return calls;
+}
+// The web app set to a local model (no Anthropic key), with that server mocked. `app.calls` stays the Claude API's.
+async function openLocal(page, { kind = 'ollama', override, settings = {}, url } = {}) {
+  const local = await mockLocal(page, { kind, override });
+  await page.addInitScript((s) => { if (!localStorage.getItem('ruvet.settings')) localStorage.setItem('ruvet.settings', JSON.stringify(s)); },
+    { provider: 'local', localKind: kind, localModel: 'qwen3:14b', ...settings });
+  const app = await openWeb(page, { key: false, url });
+  return { ...app, local };
+}
+
 // The single-file artifact (artifact/ruvet.html) with the viewer's Claude (`sample`) and `downloads` mocked.
 // `override` as for openWeb, except errors are { code } (the sample capability's error codes) and { truncated, text }.
-async function openArtifact(page, { override, images = true } = {}) {
+// `claude: false` leaves window.claude out, as in a view where Claude cannot be reached.
+async function openArtifact(page, { override, images = true, claude = true } = {}) {
   const calls = [], saved = [];
-  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>'
+  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>'
     + fs.readFileSync(path.join(ROOT, 'artifact', 'ruvet.html'), 'utf8') + '</body></html>';
   await page.route('**/*', (r) => (r.request().url().startsWith('https://artifact.test/') ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort()));
   await page.exposeFunction('__ruvetReply', (input, image) => {
@@ -115,7 +157,7 @@ async function openArtifact(page, { override, images = true } = {}) {
     return typeof o === 'string' ? o : reply(system, user);
   });
   await page.exposeFunction('__ruvetSave', (filename, data) => { saved.push({ filename, data }); });
-  await page.addInitScript((images) => {
+  if (claude) await page.addInitScript((images) => {
     const sample = async (input, o) => {
       const r = await window.__ruvetReply(input, !!o.images);
       if (r && r.__err) throw { code: r.__err, message: 'mock' };
@@ -160,4 +202,4 @@ function pngWithText(key, value) {
   return Buffer.concat([png.subarray(0, 33), len, type, data, crc, png.subarray(33)]);
 }
 
-module.exports = { reply, ROOT, open, openWeb, openArtifact, compiles, critics, idle, toggleTarget, send, pngWithText, SPARKS, LESSONS, TAG_FIXED };
+module.exports = { reply, ROOT, open, openWeb, openArtifact, openLocal, mockLocal, LOCAL_BASE, compiles, critics, idle, toggleTarget, send, pngWithText, SPARKS, LESSONS, TAG_FIXED };

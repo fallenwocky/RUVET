@@ -41,7 +41,8 @@ test.describe('security policy', () => {
     const app = await openWeb(page);
     const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
     expect(policy).toContain("script-src 'self'");
-    expect(policy).toContain("connect-src 'self' https://api.anthropic.com");
+    // Claude, and a model server on this computer (Ollama, LM Studio); nothing else.
+    expect(policy).toContain("connect-src 'self' https://api.anthropic.com http://localhost:* http://127.0.0.1:*;");
     expect(policy).not.toContain('unsafe-eval');
     await send(page, 'A courier eating noodles in the rain', 1);
     expect(compiles(app.calls).length).toBeGreaterThan(0);
@@ -62,6 +63,24 @@ test.describe('security policy', () => {
     expect(verdict).toMatch(/^script-src/);
   });
 });
+
+// The base rules ([hidden], body margin) live in styles.css: an inline <style> in index.html is not part of the artifact.
+test('index.html has no inline style block for the artifact build to lose', () => {
+  test.skip(test.info().project.name === 'phone', 'file check');
+  expect(fs.readFileSync(path.join(docs, 'index.html'), 'utf8')).not.toMatch(/<style/i);
+});
+for (const kind of ['web', 'artifact']) {
+  test(`${kind}: panels marked hidden stay hidden until opened`, async ({ page }) => {
+    await open(kind, page);
+    expect(await page.evaluate(() => getComputedStyle(document.body).marginTop)).toBe('0px');
+    await expect(page.locator('#sparks')).toBeHidden();
+    await expect(page.locator('#opts')).toBeHidden();
+    await page.click('#optsBtn');
+    await expect(page.locator('#opts')).toBeVisible();
+    await page.click('#optsBtn');
+    await expect(page.locator('#opts')).toBeHidden();
+  });
+}
 
 for (const kind of ['web', 'artifact']) {
   test.describe(`${kind} · keyboard and screen readers`, () => {

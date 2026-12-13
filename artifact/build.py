@@ -2,7 +2,7 @@
 """Assemble artifact/ruvet.html, the single file published as a Claude artifact.
 
 It is the same app as docs/: the markup between the app:start / app:end markers of docs/index.html,
-docs/styles.css, docs/lint.js, docs/app.js, the prompts under docs/prompts/, the lists under docs/data/, and artifact/backend.js in place of
+docs/styles.css, docs/lint.js, docs/offline.js, docs/app.js, the prompts under docs/prompts/, the lists under docs/data/, and artifact/backend.js in place of
 docs/backend-api.js.
 """
 from pathlib import Path
@@ -12,11 +12,17 @@ docs = here.parent / "docs"
 read = lambda p: p.read_text(encoding="utf-8")
 
 index = read(docs / "index.html")
-body = index.split("<!-- app:start -->")[1].split("<!-- app:end -->")[0].strip()
+start, end = index.find("<!-- app:start -->"), index.find("<!-- app:end -->")
+if start < 0 or end < start:
+    raise SystemExit("docs/index.html needs the <!-- app:start --> and <!-- app:end --> markers, in that order")
+body = index[start + len("<!-- app:start -->"):end].strip()
 
 def inline(text, what):
-    if "</script" in text.lower():
-        raise SystemExit(f"{what} contains </script and cannot be inlined")
+    # Inside <script>, "</script" ends the element early, and "<!--" with "<script" changes how the rest is read.
+    low = text.lower()
+    for bad in ("</script", "<script", "<!--"):
+        if bad in low:
+            raise SystemExit(f"{what} contains {bad} and cannot be inlined")
     return text
 
 prompts = "\n".join(
@@ -38,9 +44,11 @@ out = f"""<title>RUVET.</title>
 <script>
 document.body.dataset.view = "studio";
 {inline(read(docs / "lint.js"), "lint.js")}
+{inline(read(docs / "offline.js"), "offline.js")}
 {inline(read(docs / "app.js"), "app.js")}
 {inline(read(here / "backend.js"), "backend.js")}
 </script>
 """
-(here / "ruvet.html").write_text(out, encoding="utf-8")
+# Bytes, so the file has \n line ends on Windows too (write_text would write \r\n there).
+(here / "ruvet.html").write_bytes(out.encode("utf-8"))
 print(f"ruvet.html: {len(out)} characters")
