@@ -1,0 +1,33 @@
+name: Release
+
+# Push a tag such as v1.1.0 and this publishes a GitHub release: the CHANGELOG section for that version as the notes,
+# plus two files people can use without cloning: the single-file artifact and the web app as a zip, ready for any host.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: The artifact build matches docs/
+        run: python3 artifact/build.py && git diff --exit-code -- artifact/ruvet.html
+      - name: Notes and files
+        run: |
+          node tools/release-notes.js "$GITHUB_REF_NAME" > notes.md
+          (cd docs && zip -qr "../ruvet-web-app-$GITHUB_REF_NAME.zip" .)
+          cp artifact/ruvet.html "ruvet-artifact-$GITHUB_REF_NAME.html"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "RUVET. $GITHUB_REF_NAME" --notes-file notes.md "ruvet-web-app-$GITHUB_REF_NAME.zip" "ruvet-artifact-$GITHUB_REF_NAME.html"

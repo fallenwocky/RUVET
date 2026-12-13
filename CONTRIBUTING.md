@@ -25,7 +25,8 @@ Node 22 and Python 3 are needed. There is no build step for the web app: `docs/`
 | `artifact/build.py` | Assembles `artifact/ruvet.html` from the files above |
 | `bin/ruvet-lint.js`, `action.yml` | The command-line linter and the GitHub Action around it |
 | `tests/` | Playwright tests; `helpers.js` mocks Claude for both backends; `fixtures/prompts/` holds the linter's sample files |
-| `tools/` | Screenshot generator, the SDK bundle entry and the tag list builder |
+| `tools/` | Screenshot generator, the SDK bundle entry, the tag list builder and `release-notes.js` |
+| `.github/workflows/` | `ci.yml` runs the checks and the tests on every push; `release.yml` publishes a release for a `v*` tag |
 
 ## Rules
 
@@ -37,10 +38,16 @@ Node 22 and Python 3 are needed. There is no build step for the web app: `docs/`
 
 ## Adding a model
 
-1. Add it to `TARGETS` in `docs/app.js` with its `build` and `pack`.
+1. Add it to `TARGETS` in `docs/lint.js` with its `build` and `pack`.
 2. If it needs a new family, add a pack file under `docs/prompts/sapphire/` and a `BUILDS` entry. Otherwise add a line to the right pack's notes.
 3. Add any model-specific lint rule to `lint()` in `docs/lint.js` and a case to `tests/lint.spec.js`. The command line picks it up by itself.
 
 ## Screenshots
 
 `npm run screenshots` regenerates `screenshots/` from the artifact build with a mocked Claude.
+
+## Releasing
+
+1. Move the *Unreleased* entries in `CHANGELOG.md` under a new heading such as `## 1.1.0 — 2026-12-20`.
+2. Push a tag with the same number: `git tag v1.1.0 && git push origin v1.1.0`.
+3. `release.yml` checks that the artifact matches `docs/`, then publishes the release with that section as its notes and two files: `ruvet-artifact-v1.1.0.html` and `ruvet-web-app-v1.1.0.zip`.

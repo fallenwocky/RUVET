@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (repository)
+- README: a *Try it* table (demo, artifact, web app, command line), a table of what RUVET. does that similar tools don't, and short answers to common questions. A Turkish README (`README.tr.md`).
+- `SECURITY.md`: what is kept where, and how to report a problem privately.
+- A release workflow: pushing a tag such as `v1.1.0` publishes a GitHub release with that version's CHANGELOG section (`tools/release-notes.js`), the single-file artifact and the web app as a zip.
+- Dependabot checks the npm dev tools and the CI actions weekly; a feature request issue template.
+- `tests/repo.spec.js`: every relative link and heading anchor in the Markdown files resolves, and the release notes come from the right section.
+
 ### Added (recorded demo)
 - The web app can be tried without an API key: *Watch a recorded run* on the first screen (or `?demo` in the address) fills in the first example for Illustrious and Flux and plays back recorded replies, streamed, through the real parser, lint and critic step: a FIX on the tag model, a PASS on Flux. No Claude call, no cost. Any other idea, a follow-up or a render review asks for a key. Saving a key ends the demo. The artifact, which runs on the viewer's own Claude, has no demo.
 
