@@ -300,6 +300,10 @@ def _js_str(v):
     return _u16(v)
 
 
+# Words that turn a negative into a note to the user instead of terms the model can take.
+_NEG_NOTES = ['platform default', 'platform defaults', 'pre-filled', 'prefilled', 'default negative', 'if present', 'if needed', 'keep', 'delete', 'remove', 'replace', 'append', 'add']
+
+
 def lint(target, pos, neg='', tags=None, banned='', meta=None):
     """Findings for one prompt: {'items': [{'lv', 'm', 'cat'}], 'count'}, the same as lint() in docs/lint.js."""
     pos, neg = _u16(pos), _u16(neg if neg is not None else '')
@@ -344,6 +348,16 @@ def lint(target, pos, neg='', tags=None, banned='', meta=None):
     cliche = found(['bokeh', 'sparkles', 'light particles', 'falling petals', 'lens flare', 'god rays', 'glowing eyes', 'rim light'])
     if cliche:
         add('info', 'Check these effects have a named source: ' + ', '.join(cliche), 'bloat')
+    # The negative is pasted into the model's field as it is: a note to the user is not a term. Every pack, every model.
+    nlow = lower(neg)
+
+    def neg_has(w):
+        return re.search('(^|[^a-z0-9])' + _js_escape(w, '.*+?^${}()|[]\\') + r'([^a-z0-9]|\Z)', nlow) is not None
+
+    if trim(neg) and not re.match(r'none(?![A-Za-z0-9_])', trim(neg), re.I | re.A):
+        notes = [w for w in _NEG_NOTES if neg_has(w)] + (['+'] if re.search(r'[A-Za-z0-9)]( +\+ *| *\+ +)[A-Za-z(]', neg) else []) + (['quotation marks'] if re.search('["\u201c\u201d]', neg) else [])
+        if notes:
+            add('error', 'The negative holds instructions, not terms to paste: ' + ', '.join(notes) + ' — leave only the terms, comma-separated')
 
     if pack == 'DESCRIPTION':
         words = len([w for w in re.split(S + '+', pos) if w])

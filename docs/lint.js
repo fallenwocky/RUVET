@@ -20,6 +20,8 @@
     { id: 'anima_aesthetic', label: 'Anima Aesthetic', build: 'ANIMA', pack: 'HYBRID' },
   ];
   const targetInfo = (id) => TARGETS.find((t) => t.id === id) ?? TARGETS[0];
+  // Words that turn a negative into a note to the user instead of terms the model can take.
+  const NEG_NOTES = ['platform default', 'platform defaults', 'pre-filled', 'prefilled', 'default negative', 'if present', 'if needed', 'keep', 'delete', 'remove', 'replace', 'append', 'add'];
 
   // ---------- Danbooru tag list ----------
   // docs/data/danbooru-tags.txt (built by tools/build_tags.py): one tag per line, most used first, then its aliases after |.
@@ -160,6 +162,14 @@
     if (filler.length) add('warn', `Quality filler: ${filler.join(', ')}`, 'bloat');
     const cliche = found(['bokeh', 'sparkles', 'light particles', 'falling petals', 'lens flare', 'god rays', 'glowing eyes', 'rim light']);
     if (cliche.length) add('info', `Check these effects have a named source: ${cliche.join(', ')}`, 'bloat');
+    // The negative is pasted into the model's field as it is, so a note to the user ("keep the platform default",
+    // "delete nsfw if present") is not a term: the model reads every word of it. Every pack, every model.
+    // A plus only as a word between words ("default + extra fingers"): Danbooru has +_+ and 6+girls.
+    const nlow = neg.toLowerCase(), negHas = (w) => new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(nlow);
+    if (neg.trim() && !/^none\b/i.test(neg.trim())) {
+      const notes = NEG_NOTES.filter(negHas).concat(/[A-Za-z0-9)]( +\+ *| *\+ +)[A-Za-z(]/.test(neg) ? ['+'] : [], /["\u201c\u201d]/.test(neg) ? ['quotation marks'] : []);
+      if (notes.length) add('error', `The negative holds instructions, not terms to paste: ${notes.join(', ')} — leave only the terms, comma-separated`);
+    }
     let count;
     if (pack === 'DESCRIPTION') {
       const words = pos.split(/\s+/).filter(Boolean).length; count = `${words} words`;

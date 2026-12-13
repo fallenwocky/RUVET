@@ -18,7 +18,7 @@ function compileReply(model) {
   const pos = desc
     ? 'An old repairman in a faded green boiler suit kneels beside a carousel horse, a wrench in his right hand, his left hand flat on the horse. A lantern on the platform throws warm light from below. Framed from mid-thigh up at eye level. Watercolour, visible paper grain. No text.'
     : `${TAG_FIXED}, perfect hands, crowd`;
-  const neg = desc ? 'platform default + extra fingers' : 'lowres, worst quality, bad hands, crowd, text';
+  const neg = desc ? 'extra fingers, duplicate' : 'lowres, worst quality, bad hands, crowd, text';
   return `### 🎬 Carousel Repairman\n**Setup:** ${model} · 2:3 · general · pose lock off\n**Risk:** 4 (low) · no fix\n**Scan:** cliché none · uncertain none · notes none\n${fence('🟢 Positive', pos)}\n${fence('🔴 Negative', neg)}\n**Render:** defaults · check hands\n**Ledger:** ${LEDGER}`;
 }
 function criticReply(model) {

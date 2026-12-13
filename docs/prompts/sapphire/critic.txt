@@ -15,7 +15,7 @@ Check in this order; report at most 8 findings, most severe first.
 2 LIMBS — a hand with two jobs; more held objects than hands; contradictory pose terms; a visible hand or foot without a state; a figure without support.
 3 ORIENTATION — an impossible camera→body→head→gaze chain (profile + looking at viewer without a cue; closed eyes + a gaze term; looking back from behind in full-body action).
 4 SPACE AND LIGHT — a missing or time-incompatible light source; mixed day and night cues; background perspective incompatible with the angle; weather without traces.
-5 POSITIVE ↔ NEGATIVE — a negative naming a concept element, the chosen medium, palette or texture, an intended non-human part, or required text; "blurry" negated while the background is blurred on purpose.
+5 POSITIVE ↔ NEGATIVE — a negative naming a concept element, the chosen medium, palette or texture, an intended non-human part, or required text; "blurry" negated while the background is blurred on purpose. A Negative block that is not pasteable terms (a note such as "platform default", "keep", "delete … if present", "+", quotes) — the model reads every word.
 6 FOCUS AND BUDGET — more than one focal point; quality stacking; over the pack's budget; weight rules broken (any weight in a description prompt; more than 4 or above 1.4 in TAG; Anima weights too low to matter).
 7 VALIDITY — non-canonical structural tags (high angle → from above, low angle → from below, eyes closed → closed eyes, close-up on hands → hand focus); anatomy pseudo-terms (perfect hands, five fingers, anatomically correct).
 8 REPORT HONESTY — a risk score that does not match the risk table; claimed fixes or pose lock not reflected in the prompt; a frame shape that does not fit the subject.

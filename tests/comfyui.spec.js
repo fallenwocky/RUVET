@@ -29,6 +29,8 @@ test('the Python lint and fix give exactly what docs/lint.js gives', () => {
     cases.push({ target: t.id, pos: description, neg: 'none — see --no', tags: true });
     cases.push({ target: t.id, pos: description, neg: 'blurry, NONE', tags: false, banned: 'forest, cat *, neon; x' });
     cases.push({ target: t.id, pos: 'masterpiece, 1girl, inkwash style, rin', neg: '', tags: true, meta });
+    for (const neg of ['platform default (delete "nsfw" or "nude" if present) + child, aged down, extra fingers', 'keep, Remove, add-on, pre-filled, “text”', 'none + keep', '+_+, + +, starry eyes, c++, 6+girls, a +b'])
+      cases.push({ target: t.id, pos: description, neg, tags: false });
     for (let i = 0; i < 120; i++) {
       cases.push({ target: t.id, pos: prompt(r, t.pack), neg: r() < 0.7 ? prompt(r, 'TAG') : '', tags: r() < 0.85, banned: r() < 0.3 ? 'neon, cat *, lens flare, blue_theme' : '' });
     }
