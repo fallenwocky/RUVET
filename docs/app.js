@@ -124,7 +124,7 @@ function cleanOut(o) {
     const c = out.critic = { text: o.critic.text.slice(0, 200000), verdict: pick(o.critic.verdict, ['PASS', 'FIX', 'REJECT'], '') };
     if (typeof o.critic.pos === 'string' && o.critic.pos.trim()) { c.pos = o.critic.pos.slice(0, 20000); if (typeof o.critic.neg === 'string') c.neg = o.critic.neg.slice(0, 20000); }
   }
-  if (out.done && isObj(o.edit) && typeof o.edit.pos === 'string' && o.edit.pos.trim()) out.edit = { pos: o.edit.pos.slice(0, 20000), neg: str(o.edit.neg, 20000) };
+  if (out.done && isObj(o.edit) && typeof o.edit.pos === 'string' && o.edit.pos.trim()) { out.edit = { pos: o.edit.pos.slice(0, 20000), neg: str(o.edit.neg, 20000) }; const off = strs(o.edit.off, 100, 40); if (off.length) out.edit.off = off; }
   if (isObj(o.review) && o.review.pending !== true) {
     const image = cleanImage(o.review.image);
     if (image) out.review = { image, verdict: pick(o.review.verdict, ['worked', 'failed'], 'failed'), issues: arr(o.review.issues).filter((x) => ISSUES.includes(x)), kept: strs(o.review.kept, 100, 3), note: str(o.review.note, 240), elements: cleanElements(o.review.elements) };
@@ -963,10 +963,25 @@ function editLintHTML(target, d, meta) {
   return `<div class="sum"><span class="pill">${esc(L.count)}</span><span class="pill ${errs ? 'bad' : warns ? 'mid' : 'good'}">${errs ? `${errs} error${errs > 1 ? 's' : ''}` : warns ? `${warns} warning${warns > 1 ? 's' : ''}` : 'lint clean'}</span></div>`
     + (L.items.length ? `<ul class="lint">${L.items.map((i) => `<li class="${esc(i.lv)}">${esc(i.m)}</li>`).join('')}</ul>` : '');
 }
+// Tag chips in the editor (tag models): tap a tag to switch it off without losing it, tap it again to bring it back.
+// Switched-off tags are kept with the edit, so they are still there the next time the editor opens.
+const splitTags = (s) => s.split(',').map((t) => t.trim()).filter(Boolean);
+// A comma inside parentheses, as in (red scarf, blue coat:1.2), is one weighted group: chips would split it, so none are shown.
+const chipsFit = (pos) => !/\([^()]*,[^()]*\)/.test(pos);
+function chipsHTML() {
+  if (!editing || targetInfo(editing.target).pack !== 'TAG') return '';
+  if (!chipsFit(editing.draft.pos)) return '<small>Tag chips are hidden while a weighted group has a comma inside it.</small>';
+  const on = splitTags(editing.draft.pos), off = editing.off ?? [];
+  if (!on.length && !off.length) return '';
+  return '<small>Tap a tag to switch it off; tap it again to bring it back.</small>'
+    + on.map((t, i) => `<button class="chip" data-act="tagoff" data-i="${i}" title="Switch off">${esc(t)}</button>`).join('')
+    + off.map((x, i) => `<button class="chip off" data-act="tagon" data-i="${i}" title="Switched off: tap to bring it back">${esc(x.tag)}</button>`).join('');
+}
 function editorHTML(run, target, out) {
   const d = editing.draft, tagged = targetInfo(target).pack !== 'DESCRIPTION';
   return `<div class="editor"><h4>Edit the prompt <small>the lint updates as you type</small></h4>`
     + `<label class="elbl" for="edPos">Positive</label><textarea id="edPos" class="edit pos" rows="5" spellcheck="false" autocomplete="off">${esc(d.pos)}</textarea>`
+    + (targetInfo(target).pack === 'TAG' ? `<div id="edChips" class="tagchips chips wrap">${chipsHTML()}</div>` : '')
     + (tagged ? '<div class="wrow"><button class="btn" data-act="wdown" aria-label="Lower the weight of the tag at the cursor">Weight −</button><button class="btn" data-act="wup" aria-label="Raise the weight of the tag at the cursor">Weight +</button><small>on the tag at the cursor · Ctrl+↑ / Ctrl+↓ on a keyboard</small></div>' : '')
     + `<label class="elbl" for="edNeg">Negative</label><textarea id="edNeg" class="edit neg" rows="2" spellcheck="false" autocomplete="off">${esc(d.neg)}</textarea>`
     + (tagged ? '<div id="edSug" class="sug chips wrap"></div>' : '')
@@ -1486,6 +1501,13 @@ function editInput() {
   editing.draft = { pos: $('edPos').value, neg: $('edNeg').value };
   $('edLint').innerHTML = editLintHTML(editing.target, editing.draft, editing.run.meta);
   if ($('edSug')) $('edSug').innerHTML = sugHTML();
+  if ($('edChips')) $('edChips').innerHTML = chipsHTML();
+}
+function toggleTag(act, i) {
+  const el = $('edPos'), tags = splitTags(el.value), off = (editing.off ??= []);
+  if (act === 'tagoff') { const [tag] = tags.splice(i, 1); if (tag == null) return; off.push({ tag, at: i }); }
+  else { const [x] = off.splice(i, 1); if (!x) return; tags.splice(Math.min(x.at, tags.length), 0, x.tag); }
+  el.value = tags.join(', '); editInput();
 }
 function editNudge(delta) {
   const el = $(editing?.field === 'neg' ? 'edNeg' : 'edPos'); if (!el) return;
@@ -1539,18 +1561,20 @@ thread.addEventListener('click', (e) => {
   else if (act === 'copyvars') copyText(expandVariants(b.pos).list.join('\n'));
   else if (act === 'edit') {
     if (running) return toast('Wait for the run to finish');
-    const was = editing?.run; editing = { run, target, draft: { pos: b.pos, neg: b.neg }, field: 'pos' };
+    const was = editing?.run; editing = { run, target, draft: { pos: b.pos, neg: b.neg }, field: 'pos', off: (out.edit?.off ?? []).map((tag) => ({ tag, at: Infinity })) };
     if (targetInfo(target).pack !== 'DESCRIPTION') ensureTags();
     if (was && was !== run) paint(was);
     paint(run); requestAnimationFrame(() => requestAnimationFrame(() => $('edPos')?.focus()));
   }
   else if (act === 'wup' || act === 'wdown') editNudge(act === 'wup' ? 0.1 : -0.1);
   else if (act === 'sug') applyTag(e.target.closest('[data-tag]').dataset.tag);
+  else if (act === 'tagoff' || act === 'tagon') toggleTag(act, +e.target.closest('[data-i]').dataset.i);
   else if (act === 'edcancel') { editing = null; paint(run); }
   else if (act === 'edsave' || act === 'edreset') {
     const base = baseBlocks(out), d = act === 'edreset' ? base : { pos: $('edPos').value.trim().replace(/\s*,$/, ''), neg: $('edNeg').value.trim().replace(/\s*,$/, '') };
     if (!d.pos) return toast('The positive prompt cannot be empty');
-    if (d.pos === base.pos && d.neg === base.neg) delete out.edit; else out.edit = { pos: d.pos, neg: d.neg };
+    const off = act === 'edsave' ? (editing?.off ?? []).map((x) => x.tag).slice(0, 40) : [];
+    if (d.pos === base.pos && d.neg === base.neg) delete out.edit; else out.edit = { pos: d.pos, neg: d.neg, ...(off.length ? { off } : {}) };
     const f = finalBlocks(out); out.lint = lint(target, f.pos, f.neg, run.meta);
     editing = null; paint(run); saveChat(); toast(out.edit ? 'Edits saved — Copy prompt uses them' : 'Back to Claude\'s version');
   }
