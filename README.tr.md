@@ -50,6 +50,17 @@ GitHub Action olarak her bulgu, pull request içinde ilgili dosyanın üzerinde 
     files: prompts/**/*.txt renders/*.png
 ```
 
+### ComfyUI içinde
+
+Aynı denetim bir ComfyUI düğümü olarak da çalışır: *RUVET. Prompt Lint*. API anahtarı, ağ ve ek paket gerekmez.
+
+```sh
+cd ComfyUI/custom_nodes
+git clone https://github.com/fallenwocky/RUVET
+```
+
+Düğümü promptla *CLIP Text Encode* arasına koyun. `positive` ve `negative` çıkışları kodlayıcılara, `report` çıkışı *Preview Any* düğümüne bağlanır. `apply_fixes` açıkken alt çizgi, Danbooru takma adları, açık yazım hataları, tekrar eden etiketler ve `perfect hands` gibi işe yaramayan terimler düzeltilerek aktarılır; karar isteyen bulgular raporda kalır. `stop_on` hata bulunduğunda kuyruğu çizimden önce durdurur.
+
 ## Gizlilik
 
 Web uygulamasında Ayarlar'daki *Test key* düğmesi anahtarı ve seçili modeli ilk çalıştırmadan önce dener; bu deneme token harcamaz, ücretsizdir. Her çalıştırmadan önce, seçili modelin liste fiyatlarıyla bir gönderimin kabaca ne tutacağı da gösterilir.

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (ComfyUI node)
+- *RUVET. Prompt Lint*, a ComfyUI custom node: clone the repository into `custom_nodes/` (or install it by Git URL in ComfyUI Manager). It takes the prompt, the model and optionally the negative, banned words and the tag check; passes the prompt on to the text encoders, and gives the findings as a text report. No API key, no network, no Python packages.
+- A fix step, `fix()` in `docs/lint.js`: underscores, Danbooru aliases, clear misspellings, repeated tags, anatomy pseudo-terms, unescaped parentheses and uppercase on tag models. Weights, LoRA calls, `BREAK`, prompt editing and hybrid sentences are left alone; judgement calls stay findings. The node applies it by default (`apply_fixes`) and can stop the queue when a finding reaches a level (`stop_on`); the command line prints the fixed prompt with `--fix`.
+- `ruvet_comfy/lint.py` is a Python copy of the lint; `tests/comfyui.spec.js` runs both on about 1,200 prompts, hand-picked and generated, and fails on any difference. It also loads the node the way ComfyUI does and runs its Python tests.
+
 ### Added (first launch in the web app)
 - *Test key* in Settings checks the key and model typed in the dialog, saved or not, with one lookup on the Models API. It uses no tokens, so it costs nothing, and a wrong key, a model the key cannot use, a rate limit or no connection each get their own message.
 - A rough cost per send above the input: a low–high range at the selected model's list prices, counting every call the send would make (each target model, with or without the critic). It follows the idea, an attached image, the chat so far, the effort setting and the model. Each result still shows the tokens the API reported.

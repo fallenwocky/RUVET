@@ -2,13 +2,13 @@
   "name": "ruvet",
   "private": true,
   "description": "RUVET. — a prompt pipeline for anime and illustration image models. docs/ is the web app; artifact/ruvet.html is the single-file Claude artifact.",
-  "keywords": ["prompt-engineering", "stable-diffusion", "sdxl", "anime", "danbooru", "illustrious", "prompt-linter", "image-generation", "claude", "pwa"],
+  "keywords": ["comfyui", "prompt-engineering", "stable-diffusion", "sdxl", "anime", "danbooru", "illustrious", "prompt-linter", "image-generation", "claude", "pwa"],
   "bin": {
     "ruvet-lint": "bin/ruvet-lint.js"
   },
   "scripts": {
     "test": "playwright test",
-    "check": "node --check docs/lint.js && node --check docs/app.js && node --check docs/backend-api.js && node --check docs/sw.js && node --check artifact/backend.js && node --check bin/ruvet-lint.js",
+    "check": "node --check docs/lint.js && node --check docs/app.js && node --check docs/backend-api.js && node --check docs/sw.js && node --check artifact/backend.js && node --check bin/ruvet-lint.js && python3 -m py_compile __init__.py ruvet_comfy/lint.py ruvet_comfy/nodes.py tests/python/parity.py tests/python/test_comfyui.py",
     "check:artifact": "python3 artifact/build.py && git diff --exit-code -- artifact/ruvet.html",
     "build:artifact": "python3 artifact/build.py",
     "build:vendor": "esbuild tools/vendor-entry.js --bundle --format=esm --platform=browser --minify --outfile=docs/vendor/anthropic.js",
