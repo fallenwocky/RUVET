@@ -604,7 +604,7 @@ Check in this order; report at most 8 findings, most severe first.
 2 LIMBS — a hand with two jobs; more held objects than hands; contradictory pose terms; a visible hand or foot without a state; a figure without support.
 3 ORIENTATION — an impossible camera→body→head→gaze chain (profile + looking at viewer without a cue; closed eyes + a gaze term; looking back from behind in full-body action).
 4 SPACE AND LIGHT — a missing or time-incompatible light source; mixed day and night cues; background perspective incompatible with the angle; weather without traces.
-5 POSITIVE ↔ NEGATIVE — a negative naming a concept element, the chosen medium, palette or texture, an intended non-human part, or required text; "blurry" negated while the background is blurred on purpose.
+5 POSITIVE ↔ NEGATIVE — a negative naming a concept element, the chosen medium, palette or texture, an intended non-human part, or required text; "blurry" negated while the background is blurred on purpose. A Negative block that is not pasteable terms (a note such as "platform default", "keep", "delete … if present", "+", quotes) — the model reads every word.
 6 FOCUS AND BUDGET — more than one focal point; quality stacking; over the pack's budget; weight rules broken (any weight in a description prompt; more than 4 or above 1.4 in TAG; Anima weights too low to matter).
 7 VALIDITY — non-canonical structural tags (high angle → from above, low angle → from below, eyes closed → closed eyes, close-up on hands → hand focus); anatomy pseudo-terms (perfect hands, five fingers, anatomically correct).
 8 REPORT HONESTY — a risk score that does not match the risk table; claimed fixes or pose lock not reflected in the prompt; a frame shape that does not fit the subject.
@@ -651,7 +651,7 @@ PHRASE BANK — adapt, never paste whole sentences:
 - light: "a bare bulb above the door throws hard yellow light straight down" · "soft overcast daylight from the left, no hard shadows" · "candlelight from below, flickering on her chin"
 - space: "she fills the lower third of the frame" · "the corridor recedes to one vanishing point behind her"
 - style evidence: watercolour → "soft bleeding washes, visible paper grain, white paper in the highlights" · cel → "hard-edged shadows, two or three flat tones per surface, clean even linework" · print → "halftone dot shading, slight misregistration, solid black fills" · painterly → "visible brush strokes, broken colour, rough edges"
-NEGATIVE — keep the platform default; add at most 5 short terms for this scene's real risks ("extra fingers", "duplicate", "text"); sensitive or above → add "child, aged down"; delete default terms that conflict with the concept. No negative field → phrase avoidance positively ("an empty street"); Midjourney → --no a, b and --ar W:H.
+NEGATIVE — the block is pasted into the model's field as it is, so it holds only comma-separated terms, never a note: no "platform default", "keep", "delete", "if present", "+", brackets or quotes. Tsubaki's field comes pre-filled: the block lists only the terms to add, at most 5 short ones for this scene's real risks (extra fingers, duplicate, text); sensitive or above → add child, aged down. A pre-filled term that conflicts with the concept → name it in the Render line ("remove nsfw from the pre-filled negative"), not in the block. No negative field → phrase avoidance positively ("an empty street") and the block says "none — avoidance is in the positive"; at sensitive or above the positive states the adult age ("a woman in her thirties") in place of child, aged down; Midjourney → --no a, b and --ar W:H.
 POSE LOCK — when risk is 8+, the pose is DNA, or limbs failed twice: ask for a pose image (mannequin app, 3D pose, own photo; strong readable pose, plain background) for the base-image slot, then describe everything except the pose ("keep the pose from the base image"). Character carry-over → @image1; write only what changes plus one line naming the concrete items that stay.
 LORA — PixAI attaches LoRAs in the interface: output trigger words only, never <lora:…> syntax; warn on an SDXL base; a style LoRA is the medium.
 RENDER — platform defaults · Prompt Helper off · fix small failures with the edit or reference tools, not a rewritten prompt · loop: ~4 seeds → best structure → local edit → upscale last.
@@ -662,7 +662,7 @@ why: every phrase fixes an object, a hand state, a light source with a direction
 DEMO — structure only; never copy its content; its ledger opens the ledger (R6).
 Concept "a tired girl waiting at a bus stop on a rainy night" · general · portrait 2:3 · risk: mid-thigh 1 + stand 0 + one-hand hold 1 + feet 0 + solo 0 + street 2 = 4 low
 positive: A tired girl with short black hair and a grey hoodie stands just outside a bus shelter at night in steady rain, a closed umbrella hanging from her right hand, her left hand in the hoodie pocket, her hair and shoulders soaked. She looks down at the wet pavement, face blank, shadows under her eyes. Framed from mid-thigh up, seen from the side at eye level, she fills about half the frame height. A single streetlamp above and slightly behind her throws hard, cold white light across her wet hair while the street falls into blue darkness. 1990s anime cel look: hard-edged shadows, few flat tones, muted blue palette, light film grain. No text.
-negative: platform default + extra fingers, duplicate
+negative: extra fingers, duplicate
 ledger: L | after | mid-thigh | side | stand | held | urban | streetlamp | night-rain | blue-muted | retro cel | defiance | none
 </pack>
 </script>
@@ -14654,6 +14654,8 @@ document.body.dataset.view = "studio";
     { id: 'anima_aesthetic', label: 'Anima Aesthetic', build: 'ANIMA', pack: 'HYBRID' },
   ];
   const targetInfo = (id) => TARGETS.find((t) => t.id === id) ?? TARGETS[0];
+  // Words that turn a negative into a note to the user instead of terms the model can take.
+  const NEG_NOTES = ['platform default', 'platform defaults', 'pre-filled', 'prefilled', 'default negative', 'if present', 'if needed', 'keep', 'delete', 'remove', 'replace', 'append', 'add'];
 
   // ---------- Danbooru tag list ----------
   // docs/data/danbooru-tags.txt (built by tools/build_tags.py): one tag per line, most used first, then its aliases after |.
@@ -14794,6 +14796,14 @@ document.body.dataset.view = "studio";
     if (filler.length) add('warn', `Quality filler: ${filler.join(', ')}`, 'bloat');
     const cliche = found(['bokeh', 'sparkles', 'light particles', 'falling petals', 'lens flare', 'god rays', 'glowing eyes', 'rim light']);
     if (cliche.length) add('info', `Check these effects have a named source: ${cliche.join(', ')}`, 'bloat');
+    // The negative is pasted into the model's field as it is, so a note to the user ("keep the platform default",
+    // "delete nsfw if present") is not a term: the model reads every word of it. Every pack, every model.
+    // A plus only as a word between words ("default + extra fingers"): Danbooru has +_+ and 6+girls.
+    const nlow = neg.toLowerCase(), negHas = (w) => new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(nlow);
+    if (neg.trim() && !/^none\b/i.test(neg.trim())) {
+      const notes = NEG_NOTES.filter(negHas).concat(/[A-Za-z0-9)]( +\+ *| *\+ +)[A-Za-z(]/.test(neg) ? ['+'] : [], /["\u201c\u201d]/.test(neg) ? ['quotation marks'] : []);
+      if (notes.length) add('error', `The negative holds instructions, not terms to paste: ${notes.join(', ')} — leave only the terms, comma-separated`);
+    }
     let count;
     if (pack === 'DESCRIPTION') {
       const words = pos.split(/\s+/).filter(Boolean).length; count = `${words} words`;

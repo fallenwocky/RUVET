@@ -1,5 +1,5 @@
 // App-shell cache: the app opens offline; API calls always go to the network.
-const CACHE = 'ruvet-v11';
+const CACHE = 'ruvet-v12';
 const SHELL = [
   './', 'index.html', 'styles.css', 'lint.js', 'app.js', 'backend-api.js', 'demo.js', 'vendor/anthropic.js', 'manifest.webmanifest',
   'fonts/fonts.css', 'fonts/OFL.txt', ...['inter', 'space-grotesk', 'jetbrains-mono'].flatMap((f) => [`fonts/${f}-latin.woff2`, `fonts/${f}-latin-ext.woff2`]),
