@@ -91,6 +91,7 @@ test.describe('the provider picker', () => {
     await page.selectOption('#f-provider', 'local');
     await expect(page.locator('#f-apiKey')).toBeHidden();
     await expect(page.locator('#f-localModel')).toBeVisible();
+    await page.click('#settings .adv summary'); // the context size is under Advanced
     await expect(page.locator('#f-localCtx')).toBeVisible();
     await expect(page.locator('#f-localUrl')).toHaveAttribute('placeholder', 'http://127.0.0.1:11434');
     await expect(page.locator('#settings .about')).toContainText('your own computer');

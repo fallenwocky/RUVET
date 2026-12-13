@@ -86,8 +86,10 @@ test('markdown from Claude only ever becomes a fixed set of elements', async ({ 
   const bad = await page.evaluate(() => {
     const T = window.RUVET_TEST;
     const TOK = ['<', '>', '"', "'", '&', '`', '```', '```text', '*', '**', '***', '_', '#', '## ', '\n', '\n\n', '- ', '1. ', ' ', '(', ')', ':', '<img src=x onerror=1>', '</div>', '<script>alert(1)</script>', 'Positive', 'Negative', '#### 🟢 Positive', 'a', 'word', 'é', '🙂', '\\', '\t', '\r\n', '&lt;', '---', '<svg/onload=1>', 'javascript:', '"><b>', '\u2028', '\u0000'];
-    const OK = new Set(['P', 'BR', 'STRONG', 'EM', 'CODE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'HR', 'DIV', 'PRE', 'BUTTON']);
-    const CLS = new Set(['code', 'pos', 'neg', 'cbar', '']);
+    const OK = new Set(['P', 'BR', 'STRONG', 'EM', 'CODE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'HR', 'DIV', 'PRE', 'BUTTON', 'SPAN']);
+    const CLS = new Set(['code', 'pos', 'neg', 'cbar', 'clbl', '']);
+    // A prompt block's own buttons are named by the app, with fixed words, never from the reply.
+    const LABELS = new Set(['Copy the text', 'Copy the positive prompt', 'Copy the negative prompt', 'Save the positive prompt to the library']);
     let seed = 12345; const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
     const out = [];
     for (let i = 0; i < 4000 && out.length < 5; i++) {
@@ -96,7 +98,7 @@ test('markdown from Claude only ever becomes a fixed set of elements', async ({ 
       const t = document.createElement('template'); t.innerHTML = html;
       for (const el of t.content.querySelectorAll('*')) {
         if (!OK.has(el.tagName)) { out.push({ s, why: `element ${el.tagName}` }); break; }
-        const attrs = [...el.attributes].filter((a) => !['class', 'data-copy', 'data-save'].includes(a.name));
+        const attrs = [...el.attributes].filter((a) => !['class', 'data-copy', 'data-save'].includes(a.name) && !(a.name === 'aria-label' && LABELS.has(a.value)));
         if (attrs.length) { out.push({ s, why: `attribute ${attrs[0].name}` }); break; }
         if (![...el.classList].every((c) => CLS.has(c))) { out.push({ s, why: `class ${el.className}` }); break; }
       }
