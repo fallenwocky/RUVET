@@ -100,9 +100,34 @@ Every request runs through these stages, shown as a stepper on each result:
 - **Variations** — write `{red|blue} scarf, {smile|}` (or `{2$$a|b|c}` to pick two) in an edited prompt and the result lists every combination (as the dynamic prompts extension would) and copies them one per line, for A1111's *Prompts from file or textbox* script.
 - **Copy for A1111** — on Illustrious, NoobAI and Pony results: prompt, negative, kit LoRA tags, steps, sampler, CFG and size in one block. Paste it into the A1111 or Forge prompt box and press ↙ to fill every field.
 - **Reads prompts out of PNGs** from A1111, Forge and ComfyUI, on the device.
-- **Check locally, free** — in audit mode, lint a pasted prompt against every selected model without calling Claude.
+- **Check locally, free** — in audit mode, lint a pasted prompt against every selected model without calling Claude. The same lint runs on the command line and as a GitHub Action (below).
 - **Backup** — one file with chats, library, kit and memory; restore it on any device.
 - Modes: auto, generate, variants, audit, repair, image, discuss. Phone and desktop layouts; light and dark.
+
+## Lint prompts without Claude: command line and GitHub Action
+
+The checks from the *Lint* stage also run on their own, with no API key, no network and no install beyond Node: `bin/ruvet-lint.js` reads a prompt from a text file, from a PNG that A1111, Forge or ComfyUI wrote, or from a RUVET. result, and checks it against each model's dialect, the economy rules and the Danbooru tag list. The app and the command line share one file, `docs/lint.js`, so they always agree.
+
+```sh
+git clone https://github.com/fallenwocky/RUVET && cd RUVET
+node bin/ruvet-lint.js --model illustrious,pony outputs/*.png      # the prompts inside your renders
+node bin/ruvet-lint.js -m flux --banned "neon, lens flare" idea.txt # with your own banned words
+node bin/ruvet-lint.js --models                                     # the model ids
+```
+
+It exits 1 when a finding reaches `--fail-on` (default `error`), so it can guard a folder of prompts in any repository's CI. As a GitHub Action, each finding shows up on the file in the pull request:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: fallenwocky/RUVET@main
+  with:
+    model: illustrious,noobai
+    files: prompts/**/*.txt renders/*.png
+    fail-on: warn          # error (default), warn, info or never
+    banned: neon, cat *    # optional
+```
+
+`--format json` gives the findings to other tools; `--help` lists every option.
 
 ## How it differs from similar tools
 

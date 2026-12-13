@@ -30,6 +30,13 @@ jobs:
         run: npm run check
       - name: The artifact build matches docs/
         run: npm run check:artifact
+      # The repository's own GitHub Action, as another repository would use it: a clean prompt must pass at warn.
+      - name: RUVET prompt lint action (self-test)
+        uses: ./
+        with:
+          model: illustrious,noobai
+          files: tests/fixtures/prompts/clean-*.txt
+          fail-on: warn
       - name: Install Chromium
         run: npx playwright install chromium
       # The runner image already has what Chromium needs; this only adds extra

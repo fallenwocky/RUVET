@@ -16,13 +16,15 @@ Node 22 and Python 3 are needed. There is no build step for the web app: `docs/`
 | Path | What it is |
 | --- | --- |
 | `docs/index.html`, `docs/styles.css` | Markup and styles, shared by both versions |
+| `docs/lint.js` | The deterministic lint and the model list, shared by the app, the artifact and the command line |
 | `docs/app.js` | The app. It does not know which backend it runs on |
 | `docs/backend-api.js` | Web backend: the Claude API with the user's key |
 | `artifact/backend.js` | Artifact backend: the viewer's Claude account (`sample`) and `downloads` |
 | `docs/prompts/sapphire/` | The prompt system: `core.txt`, one file per model pack, `critic.txt` |
 | `docs/data/` | `danbooru-tags.txt`, the tag list the lint checks tag models against (rebuilt by `tools/build_tags.py` from a tagcomplete CSV) |
 | `artifact/build.py` | Assembles `artifact/ruvet.html` from the files above |
-| `tests/` | Playwright tests; `helpers.js` mocks Claude for both backends |
+| `bin/ruvet-lint.js`, `action.yml` | The command-line linter and the GitHub Action around it |
+| `tests/` | Playwright tests; `helpers.js` mocks Claude for both backends; `fixtures/prompts/` holds the linter's sample files |
 | `tools/` | Screenshot generator, the SDK bundle entry and the tag list builder |
 
 ## Rules
@@ -37,7 +39,7 @@ Node 22 and Python 3 are needed. There is no build step for the web app: `docs/`
 
 1. Add it to `TARGETS` in `docs/app.js` with its `build` and `pack`.
 2. If it needs a new family, add a pack file under `docs/prompts/sapphire/` and a `BUILDS` entry. Otherwise add a line to the right pack's notes.
-3. Add any model-specific lint rule to `lint()` and a case to `tests/lint.spec.js`.
+3. Add any model-specific lint rule to `lint()` in `docs/lint.js` and a case to `tests/lint.spec.js`. The command line picks it up by itself.
 
 ## Screenshots
 
