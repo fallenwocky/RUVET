@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added (multi-pick)
+- Variations take the dynamic prompts multi-pick: `{2$$red scarf|blue coat|green hat}` makes one prompt for every pair, in order, and `{1-2$$rain|fog}` every choice of one or two. Asking for more than there are takes them all.
+
 ### Added (tag chips)
 - In the editor for Illustrious, NoobAI and Pony, the positive prompt's tags are also shown as chips: tap one to switch it off without losing it (it stays as a struck-through chip), tap it again to put it back where it was. Switched-off tags are saved with the edit and offered again the next time the editor opens. Chips are hidden while a weighted group has a comma inside it.
 

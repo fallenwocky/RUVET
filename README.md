@@ -97,7 +97,7 @@ Every request runs through these stages, shown as a stepper on each result:
 - **Kit** — recurring characters (identity, outfit, notes) and LoRAs (trigger, weight, type, base), picked per request.
 - **Edit and diff** — edit any final prompt with the lint updating as you type, move a tag's weight with *Weight ±* or Ctrl+↑/↓ as in A1111, complete tags from the Danbooru list as you type (tap a suggestion or press Tab), switch a tag off and on again with its chip without losing it, and see exactly which tags or words the critic (or you) removed and added.
 - **Library** — saved prompts with search, remix into variants, JSON export and import.
-- **Variations** — write `{red|blue} scarf, {smile|}` in an edited prompt and the result lists every combination (as the dynamic prompts extension would) and copies them one per line, for A1111's *Prompts from file or textbox* script.
+- **Variations** — write `{red|blue} scarf, {smile|}` (or `{2$$a|b|c}` to pick two) in an edited prompt and the result lists every combination (as the dynamic prompts extension would) and copies them one per line, for A1111's *Prompts from file or textbox* script.
 - **Copy for A1111** — on Illustrious, NoobAI and Pony results: prompt, negative, kit LoRA tags, steps, sampler, CFG and size in one block. Paste it into the A1111 or Forge prompt box and press ↙ to fill every field.
 - **Reads prompts out of PNGs** from A1111, Forge and ComfyUI, on the device.
 - **Check locally, free** — in audit mode, lint a pasted prompt against every selected model without calling Claude.
