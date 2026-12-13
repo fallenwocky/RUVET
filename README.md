@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/fallenwocky/RUVET/actions/workflows/ci.yml/badge.svg)](https://github.com/fallenwocky/RUVET/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+![No build step](https://img.shields.io/badge/build-none%2C%20static%20files-informational)
+![Tests: Playwright, phone and desktop](https://img.shields.io/badge/tests-Playwright%2C%20phone%20%2B%20desktop-success)
+
+[Türkçe](README.tr.md)
 
 **A prompt pipeline for anime and illustration image models.** Describe a picture, pick the image models you use, and RUVET. writes a prompt in each model's own dialect — then lints it, has a second pass audit and correct it, and learns from how your renders turned out. It runs the SAPPHIRE Vision Architect v15 prompt system on Claude. It does not generate images.
 
@@ -10,6 +14,32 @@
   &nbsp;
   <img src="screenshots/desktop-studio.png" alt="The same result on desktop, with the chat history as a sidebar" width="520">
 </p>
+
+## Try it
+
+| You have | Do this | Cost |
+| --- | --- | --- |
+| Nothing yet | Open the web app (see [Run the web app](#run-the-web-app)) and press *Watch a recorded run*, or add `?demo` to its address. The first example plays on Illustrious and Flux through the real lint and critic step | free, no key |
+| A Claude subscription | Open the [Claude artifact](#open-the-artifact) while signed in to claude.ai | your Claude plan |
+| An Anthropic API key | Publish `docs/` on GitHub Pages (four clicks, no build) or run `npm run serve`, then enter the key in Settings | per use, on your key |
+| Prompts or renders already | `node bin/ruvet-lint.js --model illustrious renders/*.png`, or the [GitHub Action](#lint-prompts-without-claude-command-line-and-github-action) | free, offline |
+
+## What it does that similar tools don't
+
+As of December 2026, from each project's own documentation. [COMPARISON.md](COMPARISON.md) has the detail.
+
+| | RUVET. | [TIPO](https://github.com/KohakuBlueleaf/z-tipo-extension) | [tagcomplete](https://github.com/DominikDoom/a1111-sd-webui-tagcomplete) | [prompt-all-in-one](https://gitee.com/Physton/sd-webui-prompt-all-in-one) | [dynamic prompts](https://github.com/adieyal/sd-dynamic-prompts) | LLM prompt nodes |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: |
+| Stages the scene and scores render risk before writing | ✓ | — | — | — | — | — |
+| Own syntax rules per model (tag, hybrid, description, Midjourney) | ✓ | tags or sentences | — | — | — | tags or sentences |
+| Audits and corrects its own output | ✓ | — | — | — | — | — |
+| Checks tags against Danbooru (aliases, misspellings) | ✓ | — | while typing | — | — | — |
+| Edit tags as chips: weight, switch off, diff | ✓ | — | — | ✓ | — | — |
+| `{a\|b}` variations, every combination | ✓ | — | — | — | ✓ | — |
+| Lints prompts outside its editor: command line, CI, PNG metadata | ✓ | — | — | — | — | — |
+| Learns from your rendered images | ✓ | — | — | — | — | — |
+| Runs in a browser, nothing to install | ✓ | — | — | — | — | — |
+| Writes prompts offline, at no cost | — (needs Claude; lint and demo are free) | ✓ | — | — | ✓ | with a local model |
 
 ## Which version?
 
@@ -133,7 +163,16 @@ It exits 1 when a finding reaches `--fail-on` (default `error`), so it can guard
 
 ## How it differs from similar tools
 
-Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z-tipo-extension) and [sd-danbooru-tags-upsampler](https://github.com/p1atdev/sd-danbooru-tags-upsampler) expand a prompt with a small local model, and tag builders such as [danbooru-diffusion-prompt-builder](https://github.com/wfjsw/danbooru-diffusion-prompt-builder) help you pick tags by hand. RUVET. plans the picture before writing it, scores how likely the render is to break, audits and corrects its own output, writes the same idea for tag, hybrid and description models, and adjusts to your render results. In exchange it needs Claude, and it does not generate images. [COMPARISON.md](COMPARISON.md) compares it with each of these tools in detail.
+Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z-tipo-extension) and [sd-danbooru-tags-upsampler](https://github.com/p1atdev/sd-danbooru-tags-upsampler) expand a prompt with a small local model, and tag builders such as [danbooru-diffusion-prompt-builder](https://github.com/wfjsw/danbooru-diffusion-prompt-builder) help you pick tags by hand. RUVET. plans the picture before writing it, scores how likely the render is to break, audits and corrects its own output, writes the same idea for tag, hybrid and description models, and adjusts to your render results. In exchange it needs Claude, and it does not generate images. The table under [What it does that similar tools don't](#what-it-does-that-similar-tools-dont) sums it up; [COMPARISON.md](COMPARISON.md) compares it with each tool in detail.
+
+## Questions
+
+- **Does it make images?** No. It writes the prompt; you render it in A1111, Forge, ComfyUI, Midjourney or wherever you usually do, and give the render back for review.
+- **Do I need a GPU?** No. Claude does the writing; the lint runs in the browser or in Node.
+- **Where does my API key go?** It stays in your browser and is sent only to `api.anthropic.com`. Backups never include it. See [SECURITY.md](SECURITY.md).
+- **Why does the web app need GitHub Pages or a server?** Browsers do not run module scripts or an offline cache from a file opened straight from disk. Pages is free and takes four clicks; after that it is a normal site and installs as an app.
+- **Which Claude model?** In the web app, any of those listed in Settings; the recommended one is preselected. The artifact uses a quality tier of your Claude plan.
+- **Something broke.** Open an [issue](https://github.com/fallenwocky/RUVET/issues/new/choose): *Bug report* for the app, *Weak prompt* for a prompt that came out bloated or rendered badly.
 
 ## Cost and privacy
 

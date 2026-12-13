@@ -2,6 +2,7 @@
   "name": "ruvet",
   "private": true,
   "description": "RUVET. — a prompt pipeline for anime and illustration image models. docs/ is the web app; artifact/ruvet.html is the single-file Claude artifact.",
+  "keywords": ["prompt-engineering", "stable-diffusion", "sdxl", "anime", "danbooru", "illustrious", "prompt-linter", "image-generation", "claude", "pwa"],
   "bin": {
     "ruvet-lint": "bin/ruvet-lint.js"
   },
