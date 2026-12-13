@@ -41,7 +41,8 @@ test.describe('security policy', () => {
     const app = await openWeb(page);
     const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
     expect(policy).toContain("script-src 'self'");
-    expect(policy).toContain("connect-src 'self' https://api.anthropic.com");
+    // Claude, and a model server on this computer (Ollama, LM Studio); nothing else.
+    expect(policy).toContain("connect-src 'self' https://api.anthropic.com http://localhost:* http://127.0.0.1:*;");
     expect(policy).not.toContain('unsafe-eval');
     await send(page, 'A courier eating noodles in the rain', 1);
     expect(compiles(app.calls).length).toBeGreaterThan(0);

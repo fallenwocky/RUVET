@@ -1,7 +1,7 @@
 // Stress and abuse: hostile or broken replies, API failures, races, huge inputs, blocked storage,
 // corrupt files and extreme viewports. Each test states the behaviour that must hold.
 const { test, expect } = require('@playwright/test');
-const { open, openWeb, compiles, critics, idle, toggleTarget, send, pngWithText } = require('./helpers');
+const { open, openWeb, openLocal, compiles, critics, idle, toggleTarget, send, pngWithText, LOCAL_BASE } = require('./helpers');
 
 const desktopOnly = ({ isMobile }) => isMobile;
 const XSS = '<img src=x onerror="window.__xss=(window.__xss||0)+1"><script>window.__xss=1</script>';
@@ -251,6 +251,33 @@ for (const kind of ['web', 'artifact']) {
   });
 }
 
+test.describe('a local model server', () => {
+  test('markup in its reply or its thinking is never executed, and broken lines are skipped', async ({ page }) => {
+    const hostile = `### ${XSS}\n#### 🟢 Positive\n\`\`\`text\nA girl by a window, ${XSS}\n\`\`\``;
+    await openLocal(page, { override: (system) => (system.startsWith('# SAPPHIRE VISION') ? { think: `<think>${XSS}</think>`, text: hostile } : { think: XSS, text: `**Verdict:** PASS ${XSS}` }) });
+    await send(page, `Idea ${XSS}`, 1);
+    await expect(page.locator('.code.pos')).toContainText('A girl by a window');
+    expect(await injected(page)).toEqual({ ran: 0, imgs: 0 });
+  });
+
+  test('a stream of junk, an empty body and an error line end the run cleanly', async ({ page }) => {
+    let n = 0;
+    await page.route(`${LOCAL_BASE.ollama}/**`, (r) => {
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+      const bodies = ['not json\n{"message":\n\u0000\u0000\n', '', '{"error":"CUDA out of memory"}\n'];
+      return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/x-ndjson' }, body: bodies[n++ % 3] });
+    });
+    await page.addInitScript(() => localStorage.setItem('ruvet.settings', JSON.stringify({ provider: 'local', localModel: 'm' })));
+    await openWeb(page, { key: false });
+    for (const expected of ['came back empty', 'came back empty', 'CUDA out of memory']) {
+      await page.fill('#input', 'An idea'); await page.click('#sendBtn');
+      await expect(page.locator('#toast')).toContainText(expected);
+      await notBusy(page);
+      await expect(page.locator('#thread > .run')).toHaveCount(0);
+    }
+  });
+});
+
 test.describe('logic found by reading the code', () => {
   test('Enter while a run is going does not cancel it', async ({ page, isMobile }) => {
     test.skip(isMobile, 'Enter sends only with a keyboard and mouse');
@@ -386,7 +413,7 @@ test.describe('blocked storage and extreme screens', () => {
     });
     const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
     await openWeb(page, { key: false });
-    await page.click('.warnbox');
+    await page.click('[data-provider="anthropic"]');
     await page.fill('#f-apiKey', 'sk-ant-test'); await page.click('#saveBtn');
     await send(page, 'An idea', 1);
     await expect(page.locator('.code.pos')).toHaveCount(1);

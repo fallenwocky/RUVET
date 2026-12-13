@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Added (free mode)
+- RUVET. no longer needs Claude. The web app's first screen offers three ways to write prompts, and *Settings → Writes the prompts* switches between them without a reload: *Claude API* (your key, paid), *Local model* (free) and *Offline* (free, basic). A first visit with no key starts in *Offline*, so the app works straight away.
+- *Local model*: Ollama's `/api/chat` or any OpenAI-compatible server (LM Studio, llama.cpp's `llama-server`) at `/v1/chat/completions`, streamed, with model name, address, an optional key sent only to that address, and Ollama's context size (16k by default). `<think>` sections are hidden, a reply cut at the length limit is marked, and an unreachable server or a model that is not pulled gets a plain message. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`. New file `docs/local.js`.
+- *Offline*: a rules-only compiler (`docs/offline.js`) that writes the prompt for every model with no model and no network: the words Danbooru knows from your idea plus each model's fixed quality, rating, negative, framing, light and style parts, variants, *Spark*, and the lint's safe fix as the critic step. It does not stage the scene; discuss mode, images and render reviews ask for a model.
+- The artifact offers Claude or Offline, and falls back to Offline when the page cannot reach Claude. A local model is web-app only.
+- The security policy also allows `http://localhost:*` and `http://127.0.0.1:*`, for a local model server. The Anthropic key is still sent only to `api.anthropic.com`; the Claude client is loaded only when Claude is chosen.
+- Service worker `ruvet-v13` caches the two new files.
+- README: a *Run free* section (Offline, Ollama with `OLLAMA_ORIGINS`, LM Studio with CORS, and why not a model inside the browser), mirrored in `README.tr.md`.
+
+### Fixed (pipeline)
+- A critic reply that was cut short or declined no longer replaces the prompt; the result says why nothing changed.
+- A compile reply cut at the length limit is marked and skips the critic.
+- The busy state always clears after a send, a critic run or a test bench run, even when one fails.
+- The test bench does not run in the recorded demo; its token figures are escaped and checked before they are shown.
+- Interface text names the model in use instead of always saying Claude.
+
 ### Fixed
 - Description models (Tsubaki.3, Flux, Qwen-Image, GPT-image, Midjourney) could return a negative that was a note, not terms: "platform default (delete \"nsfw\" or \"nude\" if present) + child, aged down, …". The pack's wording and its demo taught it. The pack now asks for pasteable terms only (a pre-filled term to drop goes in the Render line), and the critic checks for it.
 - The lint flags instructions in a negative on every model ("platform default", "keep", "delete", "if present", a ` + ` between words, quotation marks); the Python copy does the same.

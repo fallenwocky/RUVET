@@ -2,13 +2,15 @@
 const { test, expect } = require('@playwright/test');
 const { open, openWeb, compiles, critics, idle, toggleTarget, send, SPARKS, LESSONS } = require('./helpers');
 
-test('web app asks for an API key before the first run', async ({ page }) => {
+test('web app: picking Claude without a key asks for one first', async ({ page }) => {
   await openWeb(page, { key: false });
-  await page.click('.warnbox');
+  await page.click('[data-provider="anthropic"]');
   await expect(page.locator('#settings')).toBeVisible();
+  await expect(page.locator('#f-apiKey')).toBeFocused();
   await page.fill('#f-apiKey', 'sk-ant-test');
   await page.click('#saveBtn');
-  await expect(page.locator('.warnbox')).toHaveCount(0);
+  await expect(page.locator('[data-provider="anthropic"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.provnote.setup')).toHaveCount(0);
 });
 
 for (const kind of ['web', 'artifact']) {
