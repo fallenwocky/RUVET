@@ -1,0 +1,3 @@
+masterpiece, best quality, absurdres, general, 1girl, solo, retro artstyle, film grain, cowboy shot, from side, short hair, black hair, grey hoodie, wet hair, wet clothes, bags under eyes, expressionless, looking down, standing, holding umbrella, closed umbrella, hand in pocket, bus stop, night, rain, lamppost, blue theme, muted color
+Negative prompt: lowres, worst quality, low quality, bad anatomy, bad hands, extra digits, fewer digits, text, watermark, signature, logo, 3d, realistic, shiny skin, bloom, lens flare, multiple views, bad perspective, crowd
+Steps: 28, Sampler: Euler a, CFG scale: 5, Size: 832x1216

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (lint outside the app)
+- `bin/ruvet-lint.js`: the lint on the command line, with no API key, no network and no dependencies. It reads plain text or A1111/Forge generation parameters, the prompt inside an A1111, Forge or ComfyUI PNG, or a RUVET. result in Markdown; checks one or several models; takes `--banned` with the house style's rules; prints text, JSON or GitHub annotations; and exits 1 when a finding reaches `--fail-on`.
+- `action.yml`: the same as a GitHub Action (`uses: fallenwocky/RUVET@main`), so any repository can check its prompt files or renders in CI. CI runs it on a sample file.
+- The lint, the model list and the PNG and paste readers moved from `docs/app.js` to `docs/lint.js`, which the app, the artifact and the command line all load; a test checks that the app and the command line give the same findings.
+
 ### Added (multi-pick)
 - Variations take the dynamic prompts multi-pick: `{2$$red scarf|blue coat|green hat}` makes one prompt for every pair, in order, and `{1-2$$rain|fog}` every choice of one or two. Asking for more than there are takes them all.
 

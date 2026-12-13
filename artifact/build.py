@@ -2,7 +2,7 @@
 """Assemble artifact/ruvet.html, the single file published as a Claude artifact.
 
 It is the same app as docs/: the markup between the app:start / app:end markers of docs/index.html,
-docs/styles.css, docs/app.js, the prompts under docs/prompts/, the lists under docs/data/, and artifact/backend.js in place of
+docs/styles.css, docs/lint.js, docs/app.js, the prompts under docs/prompts/, the lists under docs/data/, and artifact/backend.js in place of
 docs/backend-api.js.
 """
 from pathlib import Path
@@ -37,6 +37,7 @@ out = f"""<title>RUVET.</title>
 {data}
 <script>
 document.body.dataset.view = "studio";
+{inline(read(docs / "lint.js"), "lint.js")}
 {inline(read(docs / "app.js"), "app.js")}
 {inline(read(here / "backend.js"), "backend.js")}
 </script>

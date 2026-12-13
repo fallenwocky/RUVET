@@ -23,7 +23,7 @@ December 2026. What the closest open-source tools do well, how RUVET. compares, 
 - **It audits itself.** A second, independent Claude pass returns PASS / FIX / REJECT and its fix is applied; no other tool here checks its own output.
 - **One idea, many dialects.** Tag, hybrid and description models from the same request, each with its own syntax rules. The local expanders know one dialect (Danbooru tags); the LLM nodes have a tags/sentences switch but no per-model rules.
 - **It closes the loop on renders.** Render review, fidelity score, per-model lessons. Only Idea2Img (research code, not a tool) does this.
-- **Deterministic lint.** Budget, weights, base tags, contradictions and bloat are checked in the browser at no cost.
+- **Deterministic lint, anywhere.** Budget, weights, base tags, contradictions, bloat and Danbooru tags are checked in the browser at no cost, and the same checks run on the command line and as a GitHub Action, on text files or on the prompts inside A1111, Forge and ComfyUI PNGs. None of the tools above can check a prompt outside its own editor.
 
 ## Where RUVET. was behind, and what changes
 

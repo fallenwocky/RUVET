@@ -254,7 +254,7 @@ test.describe('the docs still describe the code', () => {
   test.skip(({ isMobile }) => isMobile, 'file checks');
   const md = ['README.md', 'CONTRIBUTING.md', 'CLAUDE.md', 'CHANGELOG.md'].map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]);
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  const app = fs.readFileSync(path.join(docs, 'app.js'), 'utf8');
+  const app = fs.readFileSync(path.join(docs, 'app.js'), 'utf8') + fs.readFileSync(path.join(docs, 'lint.js'), 'utf8'); // the model list lives in lint.js
 
   test('every npm script named in the docs exists', () => {
     for (const [f, text] of md) for (const m of text.matchAll(/npm run ([a-z:]+)/g)) expect(pkg.scripts, `${f}: npm run ${m[1]}`).toHaveProperty([m[1]]);

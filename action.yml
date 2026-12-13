@@ -1,0 +1,50 @@
+name: RUVET prompt lint
+description: Check image prompts (text, A1111 PNGs, RUVET results) against each model's dialect and the Danbooru tag list. No API key, no network.
+author: fallenwocky
+branding:
+  icon: check-square
+  color: blue
+inputs:
+  model:
+    description: 'Target models, comma-separated (illustrious, noobai, pony, anima, anima_aesthetic, tsubaki3, flux, qwen-image, gpt-image, midjourney)'
+    required: true
+  files:
+    description: 'Files or glob patterns, separated by spaces or new lines (** reaches into folders)'
+    required: true
+  banned:
+    description: 'Words to flag, as in RUVET''s house style, e.g. "neon, lens flare, cat *"'
+    required: false
+    default: ''
+  fail-on:
+    description: 'Fail the step when a finding is at least this level: error, warn, info or never'
+    required: false
+    default: error
+  tags:
+    description: 'Check tags against the bundled Danbooru tag list (true or false)'
+    required: false
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        RUVET_MODEL: ${{ inputs.model }}
+        RUVET_FILES: ${{ inputs.files }}
+        RUVET_BANNED: ${{ inputs.banned }}
+        RUVET_FAIL_ON: ${{ inputs.fail-on }}
+        RUVET_TAGS: ${{ inputs.tags }}
+      run: |
+        set -f
+        patterns=($RUVET_FILES)
+        set +f
+        shopt -s globstar nullglob
+        files=()
+        for p in "${patterns[@]}"; do
+          matched=($p)
+          if [ ${#matched[@]} -eq 0 ]; then echo "::warning::No file matches $p"; fi
+          files+=("${matched[@]}")
+        done
+        if [ ${#files[@]} -eq 0 ]; then echo "::error::No files to lint"; exit 2; fi
+        args=(--model "$RUVET_MODEL" --format github --fail-on "$RUVET_FAIL_ON" --banned "$RUVET_BANNED")
+        if [ "$RUVET_TAGS" = "false" ]; then args+=(--no-tags); fi
+        node "$GITHUB_ACTION_PATH/bin/ruvet-lint.js" "${args[@]}" -- "${files[@]}"
