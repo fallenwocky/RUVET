@@ -36,7 +36,7 @@ December 2026. What the closest open-source tools do well, how RUVET. compares, 
 | The web app needed a local server to try | — | `docs/` runs as it is on any static HTTPS host; a test now loads it under a sub-path the way GitHub Pages serves it | done |
 | No way to ask for N versions of one slot without a Claude call | sd-dynamic-prompts | Write `{a\|b}` choices in an edited prompt: the result lists every combination and copies them one per line (for A1111's *Prompts from file or textbox*), offline | done |
 | Fidelity counts each element alone | DSG | Later: ask the review helper for parents (subject → its action → its prop) and score a child 0 when its parent is missing. A prompt change, so it needs Test view numbers with the real API first | later, needs real runs |
-| One review looks at one render | Idea2Img | Later: review two to four renders of the same prompt side by side and keep the best one's structure | later |
+| One review looks at one render | Idea2Img | *Review render* takes up to four renders of the same prompt: each is reviewed, the one that shows most of the request (then a pass, then the fewest breaks) is kept and counted in memory, and the others' verdicts and fidelity are listed beside it | done |
 
 ## What RUVET. should not copy
 
