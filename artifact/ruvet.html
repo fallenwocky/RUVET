@@ -401,6 +401,10 @@ dialog .about { margin: 0 0 var(--s3); font-size: var(--fs-sm); color: var(--dim
   .dhead::before { content: ""; position: absolute; left: 50%; top: 6px; width: 36px; height: 4px; border-radius: 2px; background: var(--ctrl); transform: translateX(-50%); }
   .dhead { padding-top: 18px; }
 }
+/* Narrow screens: the summary chips stay on one line and fade out, so the send button stays on screen with the options open. */
+@media (max-width: 480px) {
+  .optsum > span { flex-wrap: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+}
 /* Touch screens: every control is at least 44px on its short side, and text fields are 16px so iOS does not zoom. */
 @media (pointer: coarse) {
   :root { --tap: 44px; }
