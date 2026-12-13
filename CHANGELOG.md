@@ -6,6 +6,17 @@
 - Description models (Tsubaki.3, Flux, Qwen-Image, GPT-image, Midjourney) could return a negative that was a note, not terms: "platform default (delete \"nsfw\" or \"nude\" if present) + child, aged down, …". The pack's wording and its demo taught it. The pack now asks for pasteable terms only (a pre-filled term to drop goes in the Render line), and the critic checks for it.
 - The lint flags instructions in a negative on every model ("platform default", "keep", "delete", "if present", a ` + ` between words, quotation marks); the Python copy does the same.
 
+### Fixed (review)
+- Lint: the house style's `*` wildcards and very long tags (a 100k-character `)))…x` line) no longer take seconds; tags over 200 characters skip the pattern checks and the fix.
+- Lint: LoRA calls such as `<lora:MyStyle_V2:0.8>` raise no uppercase or underscore finding; `BREAK`, `AND`, `ADDCOMM`, `ADDBASE`, `ADDROW` and `ADDCOL` stay as they are in the lint and the fix.
+- Kaomoji (`o_o`, `^_^`, `x_x`, `>_<`, …) keep their underscore in the lint, the fix and the tag list, where the spaced form is an alias.
+- Lint: weights such as `(smile:12)` and `(x:.5)` are seen, Midjourney flags at the very start are caught, `((solo))` against `solo` is a contradiction, and `solo))` loses all its brackets in the tag check.
+- Command line and Action: folders matched by `**` are skipped instead of failing with EISDIR; `-` twice reads standard input once; a terminal with no file shows the help; the Action's `tags` input takes `False` in any case.
+- ComfyUI node: the console report no longer crashes on a cp1252 console, and a missing tag list turns the tag check off instead of failing.
+- Artifact: the base styles (`[hidden]`, body margin) moved from an inline `<style>` in `index.html` into `styles.css`, so hidden panels stay hidden in the artifact. `artifact/build.py` writes LF line ends on Windows, refuses `<script` and `<!--` in inlined text and explains missing markers; `.gitattributes` keeps text files LF.
+- Service worker (`ruvet-v12`): deletes only its own old caches, precaches past the HTTP cache, and caches at run time only the app's own files, inside `waitUntil`.
+- Tests: `forbidOnly` and traces on the first retry in CI; the mocked Claude fails on a system prompt it does not know.
+
 ### Added (ComfyUI node)
 - *RUVET. Prompt Lint*, a ComfyUI custom node: clone the repository into `custom_nodes/` (or install it by Git URL in ComfyUI Manager). It takes the prompt, the model and optionally the negative, banned words and the tag check; passes the prompt on to the text encoders, and gives the findings as a text report. No API key, no network, no Python packages.
 - A fix step, `fix()` in `docs/lint.js`: underscores, Danbooru aliases, clear misspellings, repeated tags, anatomy pseudo-terms, unescaped parentheses and uppercase on tag models. Weights, LoRA calls, `BREAK`, prompt editing and hybrid sentences are left alone; judgement calls stay findings. The node applies it by default (`apply_fixes`) and can stop the queue when a finding reaches a level (`stop_on`); the command line prints the fixed prompt with `--fix`.
