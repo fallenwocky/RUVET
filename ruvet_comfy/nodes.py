@@ -3,6 +3,8 @@
 No API key, no network, no packages beyond Python itself. Put it between the prompt text and CLIP Text Encode:
 it passes the prompt on (with the safe fixes applied, if asked) and gives a plain-text report.
 """
+import sys
+
 from . import lint as L
 
 LEVELS = {'info': 1, 'warn': 2, 'error': 3}
@@ -16,6 +18,20 @@ def _summary(label, r):
     return [head] + ['  %s  %s' % (MARK[i['lv']], i['m']) for i in r['items']]
 
 
+def _console(text):
+    """Print the report to the ComfyUI console; a console that cannot show ✗ or → (cp1252 on Windows) gets ? instead."""
+    try:
+        print(text)
+    except UnicodeEncodeError:
+        enc = getattr(sys.stdout, 'encoding', None) or 'ascii'
+        try:
+            print(text.encode(enc, 'replace').decode(enc, 'replace'))
+        except (UnicodeError, OSError, LookupError):
+            pass
+    except OSError:
+        pass
+
+
 def check(positive, model, negative='', banned='', check_tags=True, apply_fixes=True):
     """The node's work without ComfyUI: returns (positive, negative, report, findings) with findings for the prompt passed on."""
     if model not in MODELS:
@@ -25,9 +41,12 @@ def check(positive, model, negative='', banned='', check_tags=True, apply_fixes=
     if not negative.strip() and ('\nNegative prompt:' in positive or '\nSteps: ' in positive):
         positive, negative = L.split_pasted(positive.replace('\r\n', '\n').replace('\r', '\n'))
     info = L.target_info(model)
-    tags = L.load_tags() if check_tags and info['pack'] != 'DESCRIPTION' else None
+    want_tags = check_tags and info['pack'] != 'DESCRIPTION'
+    tags = L.load_tags() if want_tags else None
     before = L.lint(model, positive, negative, tags=tags, banned=banned)
     lines = ['RUVET. lint — ' + '\n'.join(_summary(info['label'], before))]
+    if want_tags and tags is None:
+        lines.append('(The Danbooru tag list docs/data/danbooru-tags.txt could not be read: tag names were not checked.)')
     out_pos, out_neg, final = positive, negative, before
     if apply_fixes:
         f = L.fix(model, positive, negative, tags=tags)
@@ -70,7 +89,7 @@ class RuvetPromptLint:
 
     def run(self, positive, model, apply_fixes=True, stop_on='never', negative='', banned='', check_tags=True):
         pos, neg, report, findings = check(positive, model, negative, banned, check_tags, apply_fixes)
-        print(report)
+        _console(report)
         if stop_on in LEVELS and any(LEVELS[f['lv']] >= LEVELS[stop_on] for f in findings):
             raise ValueError('RUVET. stopped the queue (stop_on = %s):\n%s' % (stop_on, report))
         return {'ui': {'text': [report]}, 'result': (pos, neg, report)}

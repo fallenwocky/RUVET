@@ -5,6 +5,7 @@ import importlib.util
 import io
 import os
 import sys
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -120,6 +121,79 @@ class Running(unittest.TestCase):
         for p in ['', ',,,', '(((', ')))', '((:1.2))', '\u0000', 'a' * 20000, '😀_😀, 😀😀😀😀😀😀', 'BREAK, BREAK', '<lora:a_b:1>, [a:b:0.5], {x|y}']:
             for m in ('illustrious', 'anima', 'flux'):
                 self.run_node(positive=p, model=m, negative=p)
+
+
+class ReviewFixes(unittest.TestCase):
+    """Regressions found in review; tests/lint.spec.js and tests/cli.spec.js check the JavaScript side."""
+    L = sys.modules['RUVET.ruvet_comfy.lint']
+
+    def msgs(self, *a, **kw):
+        return '\n'.join(i['m'] for i in self.L.lint(*a, **kw)['items'])
+
+    def fast(self, f):
+        t0 = time.time()
+        out = f()
+        self.assertLess(time.time() - t0, 1.5)
+        return out
+
+    def test_wildcards_stay_fast_and_still_match(self):
+        self.assertEqual(self.fast(lambda: self.L.banned_hits('*a*a*a', 'a' * 3000 + 'b')), [])
+        self.assertEqual(self.fast(lambda: self.L.banned_hits('*xy, *a*a*a', '-a' * 50000)), ['*a*a*a'])
+        self.assertEqual(self.L.banned_hits('cat *, x**y, *ear*, neon', 'cat ears, xay, earrings, neon-lights'), ['cat *', 'x*y', '*ear*', 'neon'])
+        self.assertEqual(self.L.banned_hits('cat *', 'category, neonate'), [])
+
+    def test_long_tags_stay_fast(self):
+        tags = self.L.load_tags()
+        junk = ')' * 100000 + 'x'
+        self.fast(lambda: self.L.lint('illustrious', junk, junk, tags=tags))
+        self.fast(lambda: self.L.lint('anima', 'a (' + 'a' * 100000, 'a' + ')' * 100000 + 'x', tags=tags))
+        self.assertEqual(self.fast(lambda: self.L.fix('illustrious', junk, junk, tags=tags))['changes'], [])
+
+    def test_trailing_brackets_are_all_cut(self):
+        self.assertNotIn('solo)', self.msgs('illustrious', '1girl, solo))', tags=self.L.load_tags()))
+
+    def test_lora_calls_and_keywords_are_left_alone(self):
+        p = 'masterpiece, best quality, absurdres, 1girl, <lora:MyStyle_V2:0.8>, AND, BREAK, ADDCOMM, ADDBASE, ADDROW, ADDCOL, solo, BREAK'
+        m = self.msgs('illustrious', p, 'BREAK', tags=self.L.load_tags())
+        for s in ('Uppercase', 'Underscores', 'Repeated', 'contradicts', 'Danbooru'):
+            self.assertNotIn(s, m)
+        self.assertEqual(self.L.fix('illustrious', p, '', tags=self.L.load_tags())['changes'], [])
+
+    def test_kaomoji_keep_their_underscore(self):
+        k = 'o_o, ^_^, x_x, 0_0, >_<, u_u, @_@, =_=, +_+, ._., t_t'
+        m = self.msgs('illustrious', 'masterpiece, best quality, absurdres, 1girl, ' + k, tags=self.L.load_tags())
+        self.assertNotIn('Underscores', m)
+        self.assertNotIn('Danbooru', m)
+        self.assertEqual(self.L.fix('illustrious', k, '')['changes'], [])
+        self.assertEqual(self.L.fix('illustrious', 'X_X, cat_ears', '')['pos'], 'x_x, cat ears')
+        self.assertEqual(self.L.fix('illustrious', 'o o, x x', '', tags=self.L.load_tags())['pos'], 'o_o, x_x')
+
+    def test_weights_midjourney_flags_and_contradictions(self):
+        self.assertIn('A weight above 1.4', self.msgs('illustrious', 'masterpiece, (smile:12)'))
+        self.assertIn('Weight syntax', self.msgs('flux', 'A girl, (smile:.5), by a window.'))
+        self.assertIn('Midjourney parameters', self.msgs('flux', '--ar 2:3 a lighthouse at dawn'))
+        self.assertIn('Negative contradicts positive: solo', self.msgs('illustrious', 'masterpiece, ((solo))', 'solo'))
+
+    def test_report_survives_a_cp1252_console(self):
+        out = io.TextIOWrapper(io.BytesIO(), encoding='cp1252')
+        with contextlib.redirect_stdout(out):
+            res = Node().run(positive='masterpiece, 1girl, blonde_hair', model='illustrious')
+        self.assertIn('blonde_hair → blonde hair', res['result'][2])
+        out.flush()
+        self.assertIn(b'blonde_hair ? blonde hair', out.buffer.getvalue())
+
+    def test_missing_tag_list_skips_the_tag_check(self):
+        L = self.L
+        saved = (L._TAGS_FILE, L._tags_cache)
+        L._TAGS_FILE, L._tags_cache = os.path.join(ROOT, 'no-such-dir', 'danbooru-tags.txt'), None
+        try:
+            self.assertIsNone(L.load_tags())
+            with contextlib.redirect_stdout(io.StringIO()):
+                res = Node().run(positive='masterpiece, 1girl, blonde hiar', model='illustrious')
+            self.assertIn('could not be read', res['result'][2])
+            self.assertNotIn('misspellings', res['result'][2])
+        finally:
+            L._TAGS_FILE, L._tags_cache = saved
 
 
 class Packaging(unittest.TestCase):
