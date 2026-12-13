@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added (tag chips)
+- In the editor for Illustrious, NoobAI and Pony, the positive prompt's tags are also shown as chips: tap one to switch it off without losing it (it stays as a struck-through chip), tap it again to put it back where it was. Switched-off tags are saved with the edit and offered again the next time the editor opens. Chips are hidden while a weighted group has a comma inside it.
+
 ### Added (banned list)
 - The house style's *Banned* field (Memory tab) is now also checked by the lint, on every model: a result that uses a banned word or tag gets a warning, and *Fix these findings* removes it. Entries are comma-separated, whole words only, and `*` stands for any letters inside a word (`cat *` catches *cat ears* and *cat tail*). Changing the list re-checks the results already in the chat. No Claude call.
 

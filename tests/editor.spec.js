@@ -37,6 +37,31 @@ for (const kind of ['web', 'artifact']) {
       await expect(page.locator('.final')).toContainText('rain');
     });
 
+    test('tag chips switch a tag off and back on, and switched-off tags stay with the edit', async ({ page }) => {
+      await onlyTarget(page, 'illustrious');
+      await send(page, 'An old repairman fixing a carousel', 1);
+      await page.click('[data-act="edit"]');
+      const chips = page.locator('#edChips');
+      await chips.locator('[data-act="tagoff"]', { hasText: /^night$/ }).click();
+      await expect(page.locator('#edPos')).toHaveValue(TAG_FIXED.replace(', night', ''));
+      await expect(chips.locator('.chip.off')).toHaveText('night');
+      // Back on, in the same place.
+      await chips.locator('[data-act="tagon"]').click();
+      await expect(page.locator('#edPos')).toHaveValue(TAG_FIXED);
+      await expect(chips.locator('.chip.off')).toHaveCount(0);
+      await chips.locator('[data-act="tagoff"]', { hasText: /^lantern$/ }).click();
+      await page.click('[data-act="edsave"]');
+      await page.click('[data-act="copyp"]');
+      const copied = await page.evaluate(() => window.__copied.at(-1));
+      expect(copied).toBe(TAG_FIXED.replace(', lantern', ''));
+      // Opened again, the editor still offers the switched-off tag.
+      await page.click('[data-act="edit"]');
+      await expect(chips.locator('.chip.off')).toHaveText('lantern');
+      await chips.locator('[data-act="tagon"]').click();
+      // Brought back after a save, it goes at the end.
+      await expect(page.locator('#edPos')).toHaveValue(TAG_FIXED.replace(', lantern', '') + ', lantern');
+    });
+
     test('the editor completes Danbooru tags as you type', async ({ page }) => {
       await onlyTarget(page, 'illustrious');
       await send(page, 'An old repairman fixing a carousel', 1);
