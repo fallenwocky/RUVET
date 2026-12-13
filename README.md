@@ -23,6 +23,7 @@
 | A Claude subscription | Open the [Claude artifact](#open-the-artifact) while signed in to claude.ai | your Claude plan |
 | An Anthropic API key | Publish `docs/` on GitHub Pages (four clicks, no build) or run `npm run serve`, then enter the key in Settings | per use, on your key |
 | Prompts or renders already | `node bin/ruvet-lint.js --model illustrious renders/*.png`, or the [GitHub Action](#lint-prompts-without-claude-command-line-and-github-action) | free, offline |
+| ComfyUI | Clone the repository into `ComfyUI/custom_nodes` and add *RUVET. Prompt Lint* before the text encoder ([In ComfyUI](#in-comfyui)) | free, offline |
 
 ## What it does that similar tools don't
 
@@ -36,7 +37,7 @@ As of December 2026, from each project's own documentation. [COMPARISON.md](COMP
 | Checks tags against Danbooru (aliases, misspellings) | ✓ | — | while typing | — | — | — |
 | Edit tags as chips: weight, switch off, diff | ✓ | — | — | ✓ | — | — |
 | `{a\|b}` variations, every combination | ✓ | — | — | — | ✓ | — |
-| Lints prompts outside its editor: command line, CI, PNG metadata | ✓ | — | — | — | — | — |
+| Lints prompts outside its editor: command line, CI, PNG metadata, a ComfyUI node | ✓ | — | — | — | — | — |
 | Learns from your rendered images | ✓ | — | — | — | — | — |
 | Runs in a browser, nothing to install | ✓ | — | — | — | — | — |
 | Writes prompts offline, at no cost | — (needs Claude; lint and demo are free) | ✓ | — | — | ✓ | with a local model |
@@ -159,7 +160,25 @@ It exits 1 when a finding reaches `--fail-on` (default `error`), so it can guard
     banned: neon, cat *    # optional
 ```
 
-`--format json` gives the findings to other tools; `--help` lists every option.
+`--fix` also prints the prompt with the safe fixes applied (see [In ComfyUI](#in-comfyui) for the list). `--format json` gives the findings to other tools; `--help` lists every option.
+
+## In ComfyUI
+
+The same lint runs as a ComfyUI node, *RUVET. Prompt Lint* (category *RUVET*), with no API key, no network and nothing to install: it is plain Python and reads the tag list that ships in this repository.
+
+```sh
+cd ComfyUI/custom_nodes
+git clone https://github.com/fallenwocky/RUVET
+```
+
+Restart ComfyUI, or in ComfyUI Manager use *Install via Git URL* with the repository's address. Then put the node between your prompt and *CLIP Text Encode*:
+
+- **Inputs:** the positive prompt (a pasted A1111 / Forge parameter block works too), the model, and optionally the negative prompt, your banned words (`neon, cat *`) and whether to check tag names against the Danbooru list.
+- **Outputs:** `positive` and `negative` to connect to the text encoders, and `report`, the findings as text. Connect `report` to *Preview Any* to read it; it is also printed in the ComfyUI console.
+- **apply_fixes** (on by default) passes the prompt on with the repairs a machine cannot get wrong: underscores to spaces, Danbooru aliases to the tag the model learned, clear misspellings inside a tag (`blonde hiar`), repeated tags, anatomy pseudo-terms such as `perfect hands`, unescaped parentheses in tag names, and uppercase on tag models. Weights, LoRA calls, `BREAK`, prompt editing and the sentences of a hybrid prompt stay as they are. Judgement calls such as a negative that contradicts the positive or two framing tags stay in the report for you to settle. The report lists every change.
+- **stop_on** (`never` by default) stops the queue before anything renders when a finding in the prompt being passed on reaches `error` or `warn`.
+
+The node's Python (`ruvet_comfy/`) is a copy of `docs/lint.js`; a test runs both on the same prompts and fails on any difference, so the node, the app and the command line agree.
 
 ## How it differs from similar tools
 
@@ -168,7 +187,7 @@ Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z
 ## Questions
 
 - **Does it make images?** No. It writes the prompt; you render it in A1111, Forge, ComfyUI, Midjourney or wherever you usually do, and give the render back for review.
-- **Do I need a GPU?** No. Claude does the writing; the lint runs in the browser or in Node.
+- **Do I need a GPU?** No. Claude does the writing; the lint runs in the browser, in Node or inside ComfyUI.
 - **Where does my API key go?** It stays in your browser and is sent only to `api.anthropic.com`. Backups never include it. See [SECURITY.md](SECURITY.md).
 - **Why does the web app need GitHub Pages or a server?** Browsers do not run module scripts or an offline cache from a file opened straight from disk. Pages is free and takes four clicks; after that it is a normal site and installs as an app.
 - **Which Claude model?** In the web app, any of those listed in Settings; the recommended one is preselected. The artifact uses a quality tier of your Claude plan.

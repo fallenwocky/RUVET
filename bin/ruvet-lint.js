@@ -24,6 +24,8 @@ Options
   -n, --negative <txt>  the negative prompt, when the input holds only the positive
       --banned <list>   words to flag, as in RUVET.'s house style: "neon, lens flare, cat *"
       --no-tags         skip the Danbooru tag check
+      --fix             also print the prompt with the safe fixes applied (underscores, Danbooru aliases,
+                        clear misspellings, repeated tags, anatomy pseudo-terms, parentheses, uppercase)
   -f, --format <fmt>    text (default), json, or github (annotations for GitHub Actions)
       --fail-on <lv>    exit 1 when a finding is at least this level: error (default), warn, info, never
   -h, --help            this text
@@ -34,7 +36,7 @@ Exit status: 0 no finding at the --fail-on level, 1 at least one, 2 a usage or i
 function fail(msg) { process.stderr.write(`ruvet-lint: ${msg}\n`); process.exit(2); }
 
 function parseArgs(argv) {
-  const o = { models: [], files: [], format: 'text', failOn: 'error', tags: true, negative: null, banned: '' };
+  const o = { models: [], files: [], format: 'text', failOn: 'error', tags: true, negative: null, banned: '', fix: false };
   const value = (i, name) => { if (i + 1 >= argv.length || (argv[i + 1].startsWith('-') && argv[i + 1] !== '-')) fail(`${name} needs a value`); return argv[i + 1]; };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i], inline = null;
@@ -48,6 +50,7 @@ function parseArgs(argv) {
       case '-n': case '--negative': o.negative = take(a); break;
       case '--banned': o.banned = take(a); break;
       case '--no-tags': o.tags = false; break;
+      case '--fix': o.fix = true; break;
       case '-f': case '--format': o.format = take(a); break;
       case '--fail-on': o.failOn = take(a); break;
       case '--': o.files.push(...argv.slice(i + 1)); i = argv.length; break;
@@ -100,7 +103,9 @@ function main() {
     for (const model of o.models) {
       const r = LINTER.lint(model, prompt.pos, prompt.neg, { tags, banned: o.banned });
       for (const it of r.items) worst = Math.max(worst, LEVELS[it.lv]);
-      results.push({ file: name, model, count: r.count, findings: r.items.map((it) => ({ level: it.lv, category: it.cat, message: it.m })) });
+      const res = { file: name, model, count: r.count, findings: r.items.map((it) => ({ level: it.lv, category: it.cat, message: it.m })) };
+      if (o.fix) { const f = LINTER.fix(model, prompt.pos, prompt.neg, { tags }); res.fixed = { positive: f.pos, negative: f.neg, changes: f.changes }; }
+      results.push(res);
     }
   }
 
@@ -122,6 +127,11 @@ function main() {
       const label = LINTER.targetInfo(r.model).label;
       out.write(`${r.file} — ${label} (${r.count}): ${r.findings.length ? `${r.findings.length} finding${r.findings.length > 1 ? 's' : ''}` : 'no findings'}\n`);
       for (const f of r.findings) out.write(`  ${mark[f.level]}  ${f.message}\n`);
+      if (r.fixed) {
+        if (!r.fixed.changes.length) { out.write('  nothing to fix\n'); continue; }
+        out.write(`  fixed (${r.fixed.changes.length}): ${r.fixed.changes.join('; ')}\n  positive: ${r.fixed.positive}\n`);
+        if (r.fixed.negative) out.write(`  negative: ${r.fixed.negative}\n`);
+      }
     }
   }
   process.exitCode = broken ? 2 : worst >= LEVELS[o.failOn] ? 1 : 0;
