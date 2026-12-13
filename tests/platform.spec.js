@@ -63,6 +63,24 @@ test.describe('security policy', () => {
   });
 });
 
+// The base rules ([hidden], body margin) live in styles.css: an inline <style> in index.html is not part of the artifact.
+test('index.html has no inline style block for the artifact build to lose', () => {
+  test.skip(test.info().project.name === 'phone', 'file check');
+  expect(fs.readFileSync(path.join(docs, 'index.html'), 'utf8')).not.toMatch(/<style/i);
+});
+for (const kind of ['web', 'artifact']) {
+  test(`${kind}: panels marked hidden stay hidden until opened`, async ({ page }) => {
+    await open(kind, page);
+    expect(await page.evaluate(() => getComputedStyle(document.body).marginTop)).toBe('0px');
+    await expect(page.locator('#sparks')).toBeHidden();
+    await expect(page.locator('#opts')).toBeHidden();
+    await page.click('#optsBtn');
+    await expect(page.locator('#opts')).toBeVisible();
+    await page.click('#optsBtn');
+    await expect(page.locator('#opts')).toBeHidden();
+  });
+}
+
 for (const kind of ['web', 'artifact']) {
   test.describe(`${kind} · keyboard and screen readers`, () => {
     test('every control has a name on every view', async ({ page }) => {

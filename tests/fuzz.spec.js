@@ -111,6 +111,8 @@ test('parsers and lint survive random input and stay fast on adversarial input',
   await openWeb(page);
   const report = await page.evaluate(() => {
     const T = window.RUVET_TEST, fails = [], slow = [];
+    // House style wildcards that used to backtrack for seconds on a long word.
+    T.state().memory.house.banned = '*a*a*a*a, *xy, cat *, x**y';
     const TOK = [',', ', ', ' ', '\n', '(', ')', ':', '1.5', '\\(', 'masterpiece', 'best quality', '1girl', 'solo', 'score_9', 'rating_safe', 'general', 'safe', 'looking at viewer', 'closed eyes', 'BREAK', '--ar 2:3', '--no x', '.', '. A', 'Negative prompt:', 'positive:', 'settings:', '{', '}', '[', ']', '"', '<', '>', 'x', '🙂', '\t', '(a:9)', '__proto__', 'constructor', '$&', '$1', '\\', '*'];
     let seed = 777; const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
     const ids = ['tsubaki3', 'flux', 'midjourney', 'illustrious', 'pony', 'anima', 'anima_aesthetic', 'nope', '__proto__'];
@@ -131,11 +133,13 @@ test('parsers and lint survive random input and stay fast on adversarial input',
       spaces: ' '.repeat(big), newlines: '\n'.repeat(big), 'verdict + spaces': 'Verdict:' + ' '.repeat(big) + 'x', 'verdict + stars': 'Verdict:' + '*'.repeat(big),
       'neg lines': '\nNegative prompt: x'.repeat(big / 20), 'blank lines then text': ('\n   ').repeat(big / 4) + 'negative', stars: '*a '.repeat(big / 3), ticks: '`'.repeat(big),
       commas: ', '.repeat(big / 2), 'open parens': '(a:1.'.repeat(big / 5), 'dots caps': '. A'.repeat(big / 3), 'risk spaces': 'Risk:' + ' '.repeat(big), 'ledger': 'Ledger: L |' + ' x |'.repeat(big / 4), braces: '{'.repeat(big), 'steps lines': '\nSteps: 1'.repeat(big / 9),
+      'close parens': ')'.repeat(big) + 'x', 'paren names': 'a ('.repeat(big / 3), 'one long word': 'a'.repeat(big) + 'b', hyphens: '-a'.repeat(big / 2), 'weight colons': ':1'.repeat(big / 2) + ')',
     };
     for (const [name, s] of Object.entries(ADV)) for (const [fn, f] of Object.entries({ lintTag: () => T.lint('illustrious', s, s), lintDesc: () => T.lint('tsubaki3', s, s), lintHybrid: () => T.lint('anima', s, s), parseMd: () => T.parseMd(s), splitPasted: () => T.splitPasted(s), verdictOf: () => T.verdictOf(s), oneLine: () => T.oneLine(s), parseJSON: () => { try { T.parseJSON(s); } catch { /* fine */ } } })) {
       const t = performance.now(); try { f(); } catch (e) { fails.push(`${fn}(${name}) threw ${e.message}`); }
       const ms = performance.now() - t; if (ms > 1500) slow.push(`${fn}(${name}): ${Math.round(ms)} ms`);
     }
+    T.state().memory.house.banned = '';
     return { fails: fails.slice(0, 6), slow };
   });
   expect(report.fails).toEqual([]);

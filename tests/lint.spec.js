@@ -119,6 +119,36 @@ test('model base tags are not reported, and common words are not taken for typos
   expect((await lint('illustrious', '1girl, feeling')).items.find((i) => i.m.startsWith('Check the spelling')).lv).toBe('info');
 });
 
+test('LoRA calls, prompt keywords and kaomoji are not taken for badly written tags', async () => {
+  const base = 'masterpiece, best quality, absurdres, 1girl, solo, ';
+  const m = messages(await lint('illustrious', base + '<lora:MyStyle_V2:0.8>, AND, BREAK, ADDCOMM, ADDBASE, ADDROW, ADDCOL, o_o, ^_^, x_x, 0_0, >_<, u_u, @_@, =_=, +_+, ._., BREAK', 'BREAK'));
+  for (const s of ['Uppercase', 'Underscores', 'Repeated tags', 'contradicts', 'Danbooru']) expect(m).not.toContain(s);
+  // Written with spaces, a kaomoji is an alias of the underscore form.
+  expect(messages(await lint('illustrious', base + 'o o'))).toContain('o o → o_o');
+});
+
+test('weights, Midjourney flags at the start, brackets and contradictions', async () => {
+  expect(messages(await lint('illustrious', 'masterpiece, best quality, absurdres, 1girl, (smile:12)'))).toContain('A weight above 1.4');
+  expect(messages(await lint('tsubaki3', 'A girl, (smile:.5), standing by a window in soft light.'))).toContain('Weight syntax');
+  expect(messages(await lint('flux', '--ar 2:3 a lighthouse at dawn, waves on the rocks below.'))).toContain('Midjourney parameters in a prompt for another model');
+  expect(messages(await lint('illustrious', 'masterpiece, best quality, absurdres, 1girl, ((solo))', 'lowres, solo'))).toContain('Negative contradicts positive: solo');
+  // Every closing bracket goes, not all but one.
+  expect(messages(await lint('illustrious', 'masterpiece, best quality, absurdres, 1girl, solo))'))).not.toContain('solo)');
+});
+
+test('long tags and wildcards stay fast', async ({ page }) => {
+  await page.evaluate(() => { window.RUVET_TEST.state().memory.house.banned = '*a*a*a, *xy'; });
+  const ms = await page.evaluate(() => {
+    const t0 = performance.now();
+    for (const s of ['a'.repeat(3000) + 'b', '-a'.repeat(50000), ')'.repeat(100000) + 'x', 'a (' + 'a'.repeat(100000)])
+      for (const t of ['illustrious', 'anima', 'flux']) window.RUVET_LINT(t, s, s);
+    return performance.now() - t0;
+  });
+  expect(ms).toBeLessThan(1500);
+  expect((await lint('flux', 'A girl with cat ears.')).items.filter((i) => i.cat === 'house')).toEqual([]);
+  await page.evaluate(() => { window.RUVET_TEST.state().memory.house.banned = ''; });
+});
+
 for (const kind of ['web', 'artifact']) {
   test(`the ${kind} version loads the tag list and re-checks results when it arrives`, async ({ page }) => {
     await open(kind, page);

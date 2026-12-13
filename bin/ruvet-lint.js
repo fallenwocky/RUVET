@@ -11,7 +11,7 @@ const LEVELS = { info: 1, warn: 2, error: 3, never: 4 };
 const HELP = `Usage: ruvet-lint --model <id>[,<id>…] [options] [file …]
 
 Checks image prompts against each model's dialect, RUVET.'s economy rules and the Danbooru tag list.
-Reads each file, or standard input when no file is given (or for "-").
+Reads each file, or standard input when no file is given (or for "-"). Folders are skipped.
 
 A file can be
   plain text      the positive prompt; a line starting "Negative prompt:" starts the negative
@@ -82,6 +82,8 @@ function main() {
   if (o.help) return process.stdout.write(HELP + '\n');
   if (o.version) return process.stdout.write(require('../package.json').version + '\n');
   if (o.list) return process.stdout.write(LINTER.TARGETS.map((t) => `${t.id.padEnd(16)}${t.label} (${t.pack.toLowerCase()})`).join('\n') + '\n');
+  // Nothing to read but a terminal: show how to use it instead of waiting for typed input.
+  if (!o.files.length && process.stdin.isTTY) { process.stderr.write(HELP + '\n'); process.exitCode = 2; return; }
   if (!o.models.length) fail('pick at least one model with --model (see --models)');
   const ids = new Set(LINTER.TARGETS.map((t) => t.id));
   for (const m of o.models) if (!ids.has(m)) fail(`unknown model "${m}"; one of: ${[...ids].join(', ')}`);
@@ -90,13 +92,18 @@ function main() {
 
   const needTags = o.tags && o.models.some((m) => LINTER.targetInfo(m).pack !== 'DESCRIPTION');
   const tags = needTags ? LINTER.parseTags(fs.readFileSync(path.join(ROOT, 'docs', 'data', 'danbooru-tags.txt'), 'utf8')) : null;
-  const inputs = o.files.length ? o.files : ['-'];
+  // A glob such as prompts/** also names folders: only files are read. Standard input is read once, however often "-" is given.
+  const isDir = (f) => { try { return fs.statSync(f).isDirectory(); } catch { return false; } };
+  const inputs = o.files.length ? o.files.filter((f) => f === '-' || !isDir(f)) : ['-'];
+  if (!inputs.length) fail('no files to lint: only folders were given');
+  let stdin = null;
+  const readInput = (file) => (file === '-' ? (stdin ??= fs.readFileSync(0)) : fs.readFileSync(file));
   const results = [];
   let worst = 0, broken = false;
   for (const file of inputs) {
     const name = file === '-' ? '<stdin>' : file;
     let prompt;
-    try { prompt = readPrompt(file === '-' ? fs.readFileSync(0) : fs.readFileSync(file)); }
+    try { prompt = readPrompt(readInput(file)); }
     catch (e) { broken = true; results.push({ file: name, error: e.code === 'ENOENT' ? 'file not found' : e.message }); continue; }
     if (o.negative !== null) prompt.neg = o.negative;
     if (!prompt.pos) { broken = true; results.push({ file: name, error: 'the positive prompt is empty' }); continue; }

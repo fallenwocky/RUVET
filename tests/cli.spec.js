@@ -109,6 +109,30 @@ test('hostile input stays fast and harmless', () => {
   expect(() => JSON.parse(r.out)).not.toThrow();
 });
 
+test('folders are skipped, standard input is read once, wildcards stay fast', () => {
+  // A glob such as prompts/** names folders too: they are skipped, not an EISDIR error.
+  const dir = path.dirname(tmp('a.txt', 'masterpiece, best quality, absurdres, 1girl, solo'));
+  const r = run(['-m', 'illustrious', '--no-tags', '-f', 'json', dir, path.join(dir, 'a.txt')]);
+  expect(r.code).toBe(0);
+  expect(JSON.parse(r.out).map((x) => x.file)).toEqual([path.join(dir, 'a.txt')]);
+  const only = run(['-m', 'illustrious', dir]);
+  expect(only.code).toBe(2);
+  expect(only.err).toContain('only folders');
+  // "-" twice: the same prompt both times.
+  const twice = JSON.parse(run(['-m', 'noobai', '--no-tags', '-f', 'json', '-', '-'], 'masterpiece, 1girl').out);
+  expect(twice.map((x) => x.count)).toEqual(['2 tags', '2 tags']);
+  const t0 = Date.now();
+  const w = run(['-m', 'flux', '--banned', '*a*a*a, *xy', '-f', 'json', '-'], 'a'.repeat(3000) + 'b ' + '-a'.repeat(50000));
+  expect(Date.now() - t0).toBeLessThan(5000);
+  expect(JSON.parse(w.out)[0].findings.map((f) => f.message)).toContain('Your house style bans: *a*a*a');
+});
+
+test('the Action keeps regular files only and takes tags: False', () => {
+  const yml = fs.readFileSync(path.join(ROOT, 'action.yml'), 'utf8');
+  expect(yml).toContain('[ -f "$f" ]');
+  expect(yml).toMatch(/tr '\[:upper:\]' '\[:lower:\]'/);
+});
+
 test('the app and the command line give the same findings', async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
   await page.goto('/');

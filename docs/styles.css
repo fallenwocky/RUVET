@@ -1,4 +1,9 @@
 /* Layout: an app shell — header with view tabs, one scrolling work area, a composer band; history is a drawer on phones and a sidebar on desktop. */
+/* Base rules first: here, not inline in index.html, so the artifact build (which inlines only this file) has them too. */
+:root { padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); box-sizing: border-box; height: 100%; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+img { max-width: 100%; }
 :root {
   --bg: #f3f5fb; --panel: #ffffff; --panel2: #e8ecf7; --line: #cdd5ea; --text: #131a2e; --dim: #57638a;
   --accent: #2a63e6; --on-accent: #ffffff; --strong: #1f4fc2; --pos: #18895a; --neg: #c63a3a; --warn: #8f6208;

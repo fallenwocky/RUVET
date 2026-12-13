@@ -381,7 +381,7 @@ watermark|watermarked
 red skirt
 scar|scars
 on bed
-^ ^
+^_^|^ ^
 brown footwear|brown boots|brown shoes
 pussy juice|pussyjuice|pussy juice drip|vaginal juices
 siblings
@@ -621,7 +621,7 @@ sneakers|tennis shoes
 aged down|de-aged|younger
 hat ribbon|hatband|hat ribbons
 tiara
-> <
+>_<|> <
 girl on top|female on top
 straight hair
 katana|katanas
@@ -1006,7 +1006,7 @@ age difference|older on younger
 legs up
 halloween
 partially submerged
-@ @|al bhed eyes|spiral eyes|swirly eyes
+@_@|al bhed eyes|spiral eyes|swirly eyes|@ @
 purple skirt
 black sleeves
 bulge
@@ -1154,7 +1154,7 @@ hoop earrings|hoop earring
 long bangs
 naughty face|naughty smile
 mouth mask|face mask
-+ +|star eyes|starry eyes
++_+|star eyes|starry eyes|+ +
 ass focus|pov ass
 nontraditional miko
 torn pantyhose
@@ -1214,7 +1214,7 @@ pajamas|pajama|pyjama|pyjamas
 breasts squeezed together|breast squeeze|breasts squeeze
 open book
 hand between legs|hands between legs
-= =
+=_=|= =
 bags under eyes|dark circles|eyebags|eye circles
 abyssal ship|shinkaisei-kan
 card|cards
@@ -1343,7 +1343,7 @@ criss-cross halter|criss cross halter
 nipple stimulation
 purple ribbon
 pixel-perfect duplicate
-o o|o.o
+o_o|o.o|o o
 back bow
 pasties
 yellow ascot|yellow jabot
@@ -2444,7 +2444,7 @@ whistle
 beer
 yawning|yawn
 detached wings|floating wings
-0 0
+0_0|0 0
 trait connection
 sweater dress|sweaterdress
 motorcycle|motorbike
@@ -3868,7 +3868,7 @@ black undershirt
 alt text|source image text
 plastic bag
 bodysuit under clothes
-u u
+u_u|u u
 grenade|grenades
 nightcap|sleeping cap|sleeping hat
 purple halo
@@ -5236,7 +5236,7 @@ forked tongue|snake tongue|split tongue
 striped kimono|striped yukata
 cupless bra|breastless bra|nippleless bra
 pointer
-. .
+._.|. .
 lizard tail|salamander tail
 treasure chest
 triforce
@@ -5253,7 +5253,7 @@ mace
 whispering|whisper
 green bodysuit
 tennis racket
-x x
+x_x|x x
 incoming food|feeding viewer
 doughnut hair bun|donut hair bun
 homurabara academy school uniform|homurahara academy school uniform|homurahara academy uniform
@@ -12674,7 +12674,7 @@ tramp stamp
 holding oar
 fan screaming at madison beer (meme)
 doritos
-t t
+t_t|t t
 incense burner
 luxury ball
 rainbow flag|gay pride flag
