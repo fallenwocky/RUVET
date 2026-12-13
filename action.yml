@@ -20,7 +20,7 @@ inputs:
     required: false
     default: error
   tags:
-    description: 'Check tags against the bundled Danbooru tag list (true or false)'
+    description: 'Check tags against the bundled Danbooru tag list (true or false, in any case)'
     required: false
     default: 'true'
 runs:
@@ -40,11 +40,16 @@ runs:
         shopt -s globstar nullglob
         files=()
         for p in "${patterns[@]}"; do
-          matched=($p)
+          # ** also matches folders: keep regular files only.
+          matched=()
+          for f in $p; do
+            if [ -f "$f" ]; then matched+=("$f"); fi
+          done
           if [ ${#matched[@]} -eq 0 ]; then echo "::warning::No file matches $p"; fi
           files+=("${matched[@]}")
         done
         if [ ${#files[@]} -eq 0 ]; then echo "::error::No files to lint"; exit 2; fi
         args=(--model "$RUVET_MODEL" --format github --fail-on "$RUVET_FAIL_ON" --banned "$RUVET_BANNED")
-        if [ "$RUVET_TAGS" = "false" ]; then args+=(--no-tags); fi
+        tags_lc=$(printf '%s' "$RUVET_TAGS" | tr '[:upper:]' '[:lower:]')
+        if [ "$tags_lc" = "false" ]; then args+=(--no-tags); fi
         node "$GITHUB_ACTION_PATH/bin/ruvet-lint.js" "${args[@]}" -- "${files[@]}"
