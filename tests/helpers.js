@@ -69,9 +69,11 @@ async function openWeb(page, { key = true, override, models, url = '/' } = {}) {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
     const path = new URL(r.request().url()).pathname;
     if (r.request().method() === 'GET' && path.startsWith('/v1/models/')) {
-      // headers() leaves out credential headers such as x-api-key; allHeaders() has them all.
+      // The vendored SDK sends the key as `Authorization: Bearer <key>` (older ones used x-api-key).
+      // headers() leaves out credential headers; allHeaders() has them all.
       const headers = await r.request().allHeaders();
-      const id = decodeURIComponent(path.slice('/v1/models/'.length)), apiKey = headers['x-api-key'];
+      const apiKey = headers['x-api-key'] ?? headers.authorization?.replace(/^Bearer\s+/i, '');
+      const id = decodeURIComponent(path.slice('/v1/models/'.length));
       lookups.push({ id, key: apiKey, headers });
       let o = models?.(id, apiKey, lookups.length);
       if (o?.delay) { await new Promise((res) => setTimeout(res, o.delay)); o = o.then; }
