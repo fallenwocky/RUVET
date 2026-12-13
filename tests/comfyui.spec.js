@@ -31,6 +31,10 @@ test('the Python lint and fix give exactly what docs/lint.js gives', () => {
     cases.push({ target: t.id, pos: 'masterpiece, 1girl, inkwash style, rin', neg: '', tags: true, meta });
     for (const neg of ['platform default (delete "nsfw" or "nude" if present) + child, aged down, extra fingers', 'keep, Remove, add-on, pre-filled, “text”', 'none + keep', '+_+, + +, starry eyes, c++, 6+girls, a +b'])
       cases.push({ target: t.id, pos: description, neg, tags: false });
+    // Review regressions: LoRA calls, keywords, kaomoji, weights, Midjourney flags, brackets, wildcards and long tags.
+    for (const pos of ['<lora:MyStyle_V2:0.8>, 1girl, AND, BREAK, ADDCOMM, ADDBASE, ADDROW, ADDCOL, o_o, O_O, ^_^, x_x, 3_3, 0_0, >_<, u_u, @_@, =_=, +_+, ._., o o, solo)',
+      '((solo)), (smile:12), (x:.5), hatsune miku (vocaloid), cat_ears, Blue_Eyes', '--ar 2:3 a lighthouse, solo))', ')'.repeat(300) + 'x, a (' + 'b'.repeat(300), 'cat-ears, x-y-z'])
+      cases.push({ target: t.id, pos, neg: '((solo)), o_o, BREAK, lowres', tags: true, banned: 'cat *, *a*a*, x**y, *-*' });
     for (let i = 0; i < 120; i++) {
       cases.push({ target: t.id, pos: prompt(r, t.pack), neg: r() < 0.7 ? prompt(r, 'TAG') : '', tags: r() < 0.85, banned: r() < 0.3 ? 'neon, cat *, lens flare, blue_theme' : '' });
     }
