@@ -148,7 +148,7 @@ test('changing the banned list re-checks the results already in the chat', async
   await toggleTarget(page, 'illustrious');
   await toggleTarget(page, 'tsubaki3');
   await send(page, 'An old repairman fixing a carousel', 1);
-  await expect(page.locator('.lint')).not.toContainText('house style bans');
+  await expect(page.locator('#thread')).not.toContainText('house style bans');
   await page.click('[data-view="memory"]');
   await page.fill('#memory [data-house="banned"]', 'carousel, lantern');
   await page.locator('#memory [data-house="banned"]').dispatchEvent('change');
