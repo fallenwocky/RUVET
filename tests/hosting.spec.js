@@ -33,7 +33,7 @@ test('the web app runs from a sub-path, as GitHub Pages serves it', async ({ pag
 test('no file of the web app points at the site root', () => {
   test.skip(test.info().project.name === 'phone', 'file checks');
   const bad = [];
-  for (const f of ['index.html', 'manifest.webmanifest', 'sw.js', 'backend-api.js', 'app.js', 'fonts/fonts.css']) {
+  for (const f of ['index.html', 'manifest.webmanifest', 'sw.js', 'backend-api.js', 'app.js', 'offline.js', 'local.js', 'fonts/fonts.css']) {
     const text = fs.readFileSync(path.join(docs, f), 'utf8');
     for (const m of text.matchAll(/(?:href|src)="(\/[^"]*)"|url\((['"]?)(\/[^)'"]*)\2\)|fetch\(\s*[`'"](\/[^`'"]*)|"(?:start_url|scope|src)":\s*"(\/[^"]*)"/g)) bad.push(`${f}: ${m[1] ?? m[3] ?? m[4] ?? m[5]}`);
   }

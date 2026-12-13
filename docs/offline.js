@@ -68,7 +68,7 @@
   const MEDIA = [
     [/\bwater ?colou?r/, 'watercolor \\(medium\\), traditional media', 'Watercolour: soft bleeding washes, visible paper grain, white paper in the highlights.'],
     [/\boil paint/, 'oil painting \\(medium\\), traditional media', 'Oil painting: visible brush strokes and thick broken colour.'],
-    [/\b(sketch|pencil)/, 'sketch, monochrome, greyscale', 'Pencil sketch: loose graphite lines on white paper, no colour.'],
+    [/\b(sketch|pencil)/, 'sketch, greyscale', 'Pencil sketch: loose graphite lines on white paper, no colour.'],
     [/\b(ink|sumi-?e)\b/, 'ink \\(medium\\), monochrome', 'Ink drawing: confident brush lines and solid black fills.'],
     [/\bpixel ?art/, 'pixel art', 'Pixel art: a small grid of hard square pixels and a limited palette.'],
     [/\b(90s|1990s|retro|vintage anime)\b/, 'retro artstyle, 1990s \\(style\\)', '1990s anime cel look: hard-edged shadows, few flat tones, light film grain.'],
@@ -142,7 +142,7 @@
   // ---------- framing for the variants: each one a structurally different reading ----------
   const FRAMES = [
     { name: 'literal', tags: 'cowboy shot, from side', person: 'Framed from mid-thigh up, seen from the side at eye level.', scene: 'A wide view at eye level, the subject in the lower third.' },
-    { name: 'environment', tags: 'full body, wide shot', person: 'A wide shot: the whole figure is small in the frame and the place around it tells the story.', scene: 'A very wide establishing view that shows how far the place reaches.' },
+    { name: 'environment', tags: 'wide shot', person: 'A wide shot: the whole figure is small in the frame and the place around it tells the story.', scene: 'A wide establishing view that shows how far the place reaches.' },
     { name: 'detail', tags: 'upper body, from above', person: 'Framed from the chest up, seen from slightly above.', scene: 'A close view of one telling detail of the place, the rest soft behind it.' },
     { name: 'scale shift', tags: 'full body, from below', person: 'Seen from a low angle, full body, the figure tall against the background.', scene: 'Seen from a low angle so the place towers over the viewer.' },
     { name: 'after', tags: 'full body, from behind', person: 'Seen from behind, full body, looking into the scene.', scene: 'Seen from the edge of the place, looking in.' },
@@ -201,7 +201,7 @@
       const calls = (opts.loras ?? []).filter((l) => l.name).map((l) => `<lora:${l.name.replace(/[<>:,\s]+/g, '_')}:${+l.weight || 1}>`);
       return [tags(), ...calls].join(', ');
     }
-    if (t.pack === 'HYBRID') return `${tags()}. ${[sentence(idea), r.time?.[2] ?? ''].filter(Boolean).join(' ')}`;
+    if (t.pack === 'HYBRID') { const prose = [sentence(idea), r.time?.[2] ?? ''].filter(Boolean).join(' '); return prose ? `${tags()}. ${prose}` : tags(); }
     let text = lines.filter(Boolean).join(' ');
     if (!/\b(sign|text|letter|writing|words|title|logo)\b/.test(r.low) && target !== 'midjourney') text += ' No text.';
     if (target === 'midjourney') text += ` --ar ${RATIO[orient(r, opts.aspect)]} --no text, watermark`;
