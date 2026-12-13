@@ -84,7 +84,7 @@ async function openWeb(page, { key = true, override, url = '/' } = {}) {
 // `override` as for openWeb, except errors are { code } (the sample capability's error codes) and { truncated, text }.
 async function openArtifact(page, { override, images = true } = {}) {
   const calls = [], saved = [];
-  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>'
+  const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>'
     + fs.readFileSync(path.join(ROOT, 'artifact', 'ruvet.html'), 'utf8') + '</body></html>';
   await page.route('**/*', (r) => (r.request().url().startsWith('https://artifact.test/') ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort()));
   await page.exposeFunction('__ruvetReply', (input, image) => {
