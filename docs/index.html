@@ -35,8 +35,10 @@
 
   <footer id="composer">
     <div id="sparks" hidden></div>
-    <div id="modes" class="chips" aria-label="Mode"></div>
-    <button id="optsBtn" class="optsum" aria-expanded="false" aria-controls="opts"><span id="optsText"></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="ctlrow">
+      <div id="modes" class="modes" role="group" aria-label="Mode"></div>
+      <button id="optsBtn" class="optsum" aria-expanded="false" aria-controls="opts"><span id="optsText"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
     <div id="opts" hidden>
       <div><div class="lbl">Target models — pick several to compile one idea for each</div><div id="targets" class="chips wrap"></div></div>
       <div class="fields">
@@ -57,6 +59,10 @@
       <textarea id="input" rows="1" aria-label="Your idea, prompt or problem" placeholder="Type an idea, a prompt or a problem…"></textarea>
       <button id="sendBtn" class="send" aria-label="Send"><svg class="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg><svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
     </div>
+    <div class="under">
+      <div id="examples" class="chips" role="group" aria-label="Example ideas" hidden></div>
+      <p class="kbd"><kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line</p>
+    </div>
     <input id="file" class="file-input" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
     <input id="reviewFile" class="file-input" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true">
     <input id="restoreFile" class="file-input" type="file" accept="application/json,.json" tabindex="-1" aria-hidden="true">
@@ -66,17 +72,33 @@
 <div id="scrim" hidden></div>
 <aside id="drawer" aria-label="Chat history"><h2>History</h2><ul id="chats"></ul></aside>
 
-<dialog id="settings">
-  <form id="setForm">
-    <h2>Settings</h2>
+<dialog id="settings" aria-labelledby="setTitle">
+  <form id="setForm" class="sheet">
+    <div class="dhead">
+      <h2 id="setTitle">Settings</h2>
+      <button id="setClose" type="button" class="icon" aria-label="Close settings" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
     <div id="setFields"></div>
-    <div class="row">
-      <button id="wipeBtn" type="button" class="btn danger">Delete all data</button>
+    <div class="dfoot">
+      <button id="setCancel" type="button" class="btn">Cancel</button>
       <button id="saveBtn" class="btn primary">Save</button>
     </div>
+    <section class="danger" aria-labelledby="dangerTitle">
+      <h3 id="dangerTitle">Danger zone</h3>
+      <p>Remove everything RUVET. keeps in this browser.</p>
+      <div id="wipeConfirm" class="confirm" hidden>
+        <strong>This deletes, from this browser only:</strong>
+        <ul><li>every chat in the history</li><li>the library of saved prompts</li><li>your kit: characters and LoRAs</li><li>memory: lessons, render results, house style and ledger</li><li>test bench runs</li><li>these settings, including any API key</li></ul>
+        <p>It cannot be undone. <em>Save a backup file</em> in Memory first to keep your chats, library, kit and memory.</p>
+      </div>
+      <div class="rowx">
+        <button id="wipeBtn" type="button" class="btn danger" aria-describedby="wipeConfirm">Delete all data…</button>
+        <button id="wipeCancel" type="button" class="btn" hidden>Keep my data</button>
+      </div>
+    </section>
   </form>
 </dialog>
-<div id="toast" role="status" hidden></div>
+<div class="toaster" role="status" aria-live="polite" aria-atomic="true"><div id="toast" hidden></div></div>
 <!-- app:end -->
 <script src="lint.js"></script>
 <script src="offline.js"></script>

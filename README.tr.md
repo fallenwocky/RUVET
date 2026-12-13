@@ -56,7 +56,7 @@ Bir modelin yaptığının çok azını yapar: sahneyi kurmaz, ışık kaynağı
    - Web uygulamasını kendi bilgisayarında çalıştırıyorsan (`npm run serve`, `http://localhost:8080`) düz `ollama serve` (ya da Ollama uygulaması) yeterli; Ollama `127.0.0.1` ve `localhost` sayfalarını varsayılan olarak kabul eder. Reddederse adresi aşağıdaki gibi ekle.
    - Yayınlanmış siteyi kullanıyorsan sitenin adresine izin ver, örneğin `OLLAMA_ORIGINS=https://fallenwocky.github.io ollama serve` (kendi kopyan için `https://<kullanıcı>.github.io`). Ollama masaüstü uygulamasında `OLLAMA_ORIGINS` değerini sistem ortam değişkeni olarak ayarla ve uygulamayı yeniden başlat.
 3. RUVET.'te *Local model* seç, *Ollama*'yı seç ve model adını `ollama list` çıktısındaki gibi yaz. Adres varsayılan olarak `http://127.0.0.1:11434`.
-4. *Context size* (yalnızca Ollama): RUVET.'in talimatları uzun, Ollama'nın varsayılan bağlam penceresi ise çoğu ekran kartında küçük ve talimatların başı sessizce kesilir. Uygulama varsayılan olarak 16k token ister; ekran kartında yer varsa 32k seç ya da sunucuda `OLLAMA_CONTEXT_LENGTH` ayarla.
+4. *Context size* (yalnızca Ollama; Ayarlar'da sunucu adresi ve anahtarla birlikte *Advanced* altında): RUVET.'in talimatları uzun, Ollama'nın varsayılan bağlam penceresi ise çoğu ekran kartında küçük ve talimatların başı sessizce kesilir. Uygulama varsayılan olarak 16k token ister; ekran kartında yer varsa 32k seç ya da sunucuda `OLLAMA_CONTEXT_LENGTH` ayarla.
 
 ### LM Studio (ya da OpenAI uyumlu başka bir sunucu) ile yerel model
 

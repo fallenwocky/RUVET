@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Changed (interface)
+- One set of design tokens in `docs/styles.css` for both themes: colours, a 4/8/12/16/24/32 spacing scale, radius and type scales. Filled buttons use a darker blue (white on `#2f6bf0`, 4.69:1; it was 3.84:1), inputs and buttons get borders of at least 3:1 against their background (they were about 1.4:1), and every text colour meets 4.5:1 in both themes. `node tools/contrast.js` prints the table; `tests/contrast.spec.js` fails on any pair under its minimum. Every control shows the same focus ring.
+- Settings: grouped into *What writes the prompts*, the chosen provider's own fields, the instructions sent to the model and a closed *Advanced* section (thinking effort; a local server's address, key and context size). A Close button and Cancel; a click inside the dialog no longer closes it, only a click on the backdrop. Field hints are read as descriptions, not as part of the field's name. On screens up to 600px wide it opens as a bottom sheet.
+- *Delete all data* moved out of the Save row into a separate *Danger zone*. Its first press lists what will be deleted (chats, library, kit, memory, test runs, settings and any API key) and offers *Keep my data*; the second press deletes.
+- First screen: the step pills became one quiet numbered line, and the provider cards are proper selectable cards with a cost tag (*Paid*, *Free*, *Free, basic*; *Your plan* in the artifact), a one-line description and a check mark on the chosen one. The example ideas moved under the input as chips, shown on a new chat.
+- Composer: one input box holding the attach, spark and send buttons; the send button is a filled primary; the modes are a segmented control that shares a row with the options summary on wider screens; a keyboard hint (*Enter* to send, *Shift+Enter* for a new line) on devices with a mouse. The column is wider on large screens.
+- The options summary is a row of chips and starts with what writes the prompts: the Claude model chosen in Settings, the local model's name, or *Offline*.
+- Results: quieter chrome; each prompt block has a *Positive* or *Negative* label with its own *Copy* (and *Save*), named for screen readers; the critic's verdict is a badge in the stepper (PASS green, FIX amber, REJECT red); the corrected or edited final prompt sits in a neutral panel instead of an amber one.
+- Toasts are announced politely by a live region that stays in the page, so *Copied* and the other messages reach screen readers.
+- Touch screens: every control is at least 44px under a coarse pointer, and text fields and menus are 16px so iOS does not zoom. While the history drawer is open on a phone the rest of the page is inert; Escape still closes it. Reduced motion turns off animations and transitions everywhere.
+- Service worker `ruvet-v14`.
+
 ### Added (free mode)
 - RUVET. no longer needs Claude. The web app's first screen offers three ways to write prompts, and *Settings → Writes the prompts* switches between them without a reload: *Claude API* (your key, paid), *Local model* (free) and *Offline* (free, basic). A first visit with no key starts in *Offline*, so the app works straight away.
 - *Local model*: Ollama's `/api/chat` or any OpenAI-compatible server (LM Studio, llama.cpp's `llama-server`) at `/v1/chat/completions`, streamed, with model name, address, an optional key sent only to that address, and Ollama's context size (16k by default). `<think>` sections are hidden, a reply cut at the length limit is marked, and an unreachable server or a model that is not pulled gets a plain message. Plain `http` is allowed only for `localhost`, `127.0.0.1` and `[::1]`. New file `docs/local.js`.

@@ -263,8 +263,13 @@ function inline(s) {
     .replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>');
 }
 const kindOf = (head) => (/pozitif|positive/i.test(head) ? 'pos' : /negatif|negative/i.test(head) ? 'neg' : '');
-function codeBlock(text, kind) {
-  return `<div class="code ${kind}"><pre><code>${esc(text)}</code></pre><div class="cbar">${kind === 'pos' ? '<button data-save>Save</button>' : ''}<button data-copy>Copy</button></div></div>`;
+const BLOCK = { pos: ['Positive', 'positive prompt'], neg: ['Negative', 'negative prompt'] };
+// A prompt block: a bar with its label and its own Save (positive, unless `save` is false) and Copy, then the text.
+function codeBlock(text, kind, save = true) {
+  const [label, what] = BLOCK[kind] ?? ['', 'text'];
+  return `<div class="code ${kind}"><div class="cbar">${label ? `<span class="clbl">${label}</span>` : ''}`
+    + `${kind === 'pos' && save ? `<button data-save aria-label="Save the ${what} to the library">Save</button>` : ''}<button data-copy aria-label="Copy the ${what}">Copy</button></div>`
+    + `<pre><code>${esc(text)}</code></pre></div>`;
 }
 // Walks SAPPHIRE's report format; returns html and the fenced blocks with the heading they sit under.
 function parseMd(src) {
@@ -730,7 +735,7 @@ function pipeHTML(run, target, out) {
     st.push([errs ? `Lint · ${errs} error${errs > 1 ? 's' : ''}` : warns ? `Lint · ${warns} warning${warns > 1 ? 's' : ''}` : 'Lint · clean', errs ? 'err' : warns ? 'warn' : 'ok']);
     const c = out.critic;
     if (c?.pending) st.push(['Critic', 'going']);
-    else if (c) st.push([`Critic · ${c.verdict || 'done'}`, c.verdict === 'PASS' ? 'ok' : c.verdict === 'REJECT' ? 'err' : 'warn']);
+    else if (c) st.push([c.verdict ? `Critic · <span class="vb ${c.verdict.toLowerCase()}">${esc(c.verdict)}</span>` : 'Critic · done', c.verdict === 'PASS' ? 'ok' : c.verdict === 'REJECT' ? 'err' : 'warn']);
     else if (run.meta.full && out.stage !== 'done') st.push(['Critic', '']);
     if (c?.pos) st.push(['Fix applied', 'ok']);
   }
@@ -855,9 +860,12 @@ const PROVIDER = backend.fields.find((f) => f.id === 'provider' && f.cards);
 function providerHTML(need) {
   if (!PROVIDER) return '';
   const cur = cfg.provider;
-  return `<div class="providers" role="radiogroup" aria-label="What writes the prompts">${PROVIDER.options.map(([id]) => {
-    const [title, note] = PROVIDER.cards[id] ?? [id, ''], on = id === cur;
-    return `<button type="button" role="radio" class="prov" data-provider="${esc(id)}" aria-checked="${on}" tabindex="${on ? 0 : -1}"><strong>${esc(title)}</strong><small>${esc(note)}</small></button>`;
+  // A card: its title and cost tag, one line on what it is, and a check mark when chosen.
+  return `<div class="providers" role="radiogroup" aria-labelledby="provTitle">${PROVIDER.options.map(([id]) => {
+    const [title, note, cost] = PROVIDER.cards[id] ?? [id, ''], on = id === cur;
+    return `<button type="button" role="radio" class="prov" data-provider="${esc(id)}" aria-checked="${on}" tabindex="${on ? 0 : -1}">`
+      + `<span class="ptop"><strong>${esc(title)}</strong>${cost ? `<span class="cost${/^free/i.test(cost) ? ' free' : ''}">${esc(cost)}</span>` : ''}</span>`
+      + `<small>${esc(note)}</small><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`;
   }).join('')}</div>${need ? `<button class="provnote setup" data-act="setup">${esc(need)} →</button>` : ''}`;
 }
 // Picking a card saves the choice; one that still needs something (a key, a model name) opens Settings at that field.
@@ -874,18 +882,19 @@ function renderThread() {
     const had = document.activeElement?.closest?.('#thread [data-provider]') ? cfg.provider : null;
     const need = backend.needs(cfg), demo = backend.demo?.active(cfg), notice = bv(backend.notice);
     const offer = backend.demo && (backend.demo.offer ? backend.demo.offer(cfg) : need);
-    thread.innerHTML = `<div class="empty">${GEM}<h2>One idea in, a render-ready prompt out</h2>
+    thread.innerHTML = `<div class="empty"><div class="hero">${GEM}<h2>One idea in, a render-ready prompt out</h2>
       <p>Describe a picture, pick the image models you use, and RUVET compiles a prompt in each model's own dialect — then checks its own work.</p>
-      <div class="flow"><span>Compile</span><span>Lint</span><span>Critic</span><span>Fix</span><span>Learn from your renders</span></div>
-      ${providerHTML(need)}
+      <ol class="steps" aria-label="What a run does"><li>Compile</li><li>Lint</li><li>Critic</li><li>Fix</li><li>Learn from your renders</li></ol></div>
+      ${PROVIDER ? '<h3 class="lbl" id="provTitle">What writes the prompts</h3>' : ''}${providerHTML(need)}
       ${!PROVIDER && need ? `<button class="warnbox" data-act="settings">${esc(need)} →</button>` : ''}
       ${notice ? `<p class="provnote">${esc(notice)}</p>` : ''}
-      <div class="ex">${EXAMPLES.map((e, i) => `<button data-ex="${i}">${esc(e.text)}<small>${e.mode}</small></button>`).join('')}</div>
       ${offer ? '<button class="btn demo" data-act="demo">No key yet? Watch a recorded Claude run, free</button>' : ''}
       ${demo ? '<p class="demonote">Demo: recorded replies for the first example, no Claude call and no cost. Press send to watch it. Enter an API key in <button class="link" data-act="settings">Settings</button> to use your own ideas.</p>' : ''}</div>`;
     if (had) thread.querySelector(`[data-provider="${had}"]`)?.focus();
+    $('examples').hidden = false;
     return;
   }
+  $('examples').hidden = true;
   thread.innerHTML = chat.runs.map(runHTML).join('');
   thread.scrollTop = thread.scrollHeight;
 }
@@ -1074,7 +1083,7 @@ function renderLibrary() {
 function libraryList(items) {
   return items.length ? items.map((x) => `<div class="panel item" data-id="${esc(x.id)}"><h3>${esc(x.title)}</h3>
       <div class="meta"><span class="pill">${esc(targetInfo(x.target).label)}</span><span class="pill">${esc(x.rating)}</span><span class="pill">${new Date(x.ts).toLocaleDateString()}</span></div>
-      ${codeBlock(x.positive, 'pos').replace('<button data-save>Save</button>', '')}${x.negative ? codeBlock(x.negative, 'neg') : ''}
+      ${codeBlock(x.positive, 'pos', false)}${x.negative ? codeBlock(x.negative, 'neg') : ''}
       <div class="actions"><button class="btn" data-l="remix">Remix as variants</button><button class="btn ${armed.has('lib' + x.id) ? 'danger' : ''}" data-l="del">${armed.has('lib' + x.id) ? 'Delete?' : 'Delete'}</button></div></div>`).join('')
     : `<p class="none">${library.length ? 'Nothing matches.' : 'Nothing saved yet. Use Save on any result in the Studio.'}</p>`;
 }
@@ -1180,7 +1189,7 @@ function startDemo() {
   $('input').value = backend.demo.idea; autosize(); $('input').focus();
 }
 function syncControls() {
-  $('modes').innerHTML = MODES.map((m) => `<button class="chip" data-mode="${m.id}" aria-pressed="${m.id === prefs.mode}">${m.id}</button>`).join('')
+  $('modes').innerHTML = MODES.map((m) => `<button class="chip" data-mode="${m.id}" aria-pressed="${m.id === prefs.mode}" title="${esc(m.hint)}">${m.id}</button>`).join('')
     + (prefs.mode === 'audit' ? '<button class="chip alt" data-local>check locally — free</button>' : '');
   $('targets').innerHTML = TARGETS.map((t) => `<button class="chip" data-target="${t.id}" aria-pressed="${prefs.targets.includes(t.id)}">${esc(t.label)}</button>`).join('');
   $('toggles').innerHTML = `<button class="chip alt" data-toggle="full" aria-pressed="${prefs.full}">critic + auto-fix</button><button class="chip alt" data-toggle="compact" aria-pressed="${prefs.compact}">compact output</button>`;
@@ -1190,10 +1199,27 @@ function syncControls() {
   $('input').placeholder = MODES.find((m) => m.id === prefs.mode)?.hint ?? '';
   $('variantsWrap').hidden = prefs.mode !== 'variants';
   for (const k of ['rating', 'aspect', 'variants', 'lens', 'tension', 'bold']) $(k).value = prefs[k];
-  const names = prefs.targets.map((t) => targetInfo(t).label);
-  $('optsText').textContent = [names.length > 2 ? `${names.length} models` : names.join(' + '), prefs.rating, prefs.aspect, prefs.lens && `lens: ${prefs.lens}`, prefs.tension && `tension: ${prefs.tension}`, prefs.bold !== 'balanced' && prefs.bold, (prefs.chars.length + prefs.loras.length) && `${prefs.chars.length + prefs.loras.length} from kit`, prefs.full ? 'critic on' : 'critic off'].filter(Boolean).join(' · ');
+  syncSummary();
   $('opts').hidden = !prefs.optsOpen; $('optsBtn').setAttribute('aria-expanded', prefs.optsOpen);
   store.set('ruvet.prefs', prefs);
+}
+// What writes the prompts, as the options summary names it: the Claude model chosen in Settings, the local model's
+// name, or Offline.
+function writerLabel() {
+  const mf = backend.fields.find((f) => f.id === 'model' && f.type === 'select');
+  const opt = mf && shows(mf, cfg) && mf.options.find(([v]) => v === cfg[mf.id]);
+  const name = opt ? opt[1].replace(/\s*\(.*\)\s*$/, '') : String(who());
+  // 'offline' and 'the local model' read as words; a model's own name keeps its case.
+  return /^[a-z ]+$/.test(name) ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+}
+// The options summary: one chip per setting the next send uses, the writer first. The hidden dots keep the
+// button's spoken name a readable list.
+function syncSummary() {
+  const names = prefs.targets.map((t) => targetInfo(t).label), kitN = prefs.chars.length + prefs.loras.length;
+  const parts = [[writerLabel(), 'w'], [names.length > 2 ? `${names.length} models` : names.join(' + ')], [prefs.rating], [prefs.aspect], [prefs.lens && `lens: ${prefs.lens}`], [prefs.tension && `tension: ${prefs.tension}`],
+    [prefs.bold !== 'balanced' && prefs.bold], [kitN && `${kitN} from kit`], [prefs.full ? 'critic on' : 'critic off', prefs.full ? '' : 'off']].filter(([t]) => t);
+  $('optsText').innerHTML = parts.map(([t, c]) => `<span class="sc${c ? ' ' + c : ''}">${esc(t)}</span>`).join('<span class="vh"> · </span>');
+  $('optsBtn').title = `Writes with ${parts[0][0]}. Show the options`;
 }
 function autosize() { const t = $('input'); t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight + 2, 160)}px`; }
 // Images are downscaled to the API's useful size and re-encoded as JPEG. Phones are where this fails most:
@@ -1246,8 +1272,9 @@ async function openChat(id) {
   return !!c;
 }
 // On a phone the closed drawer is only moved off screen; `inert` keeps the keyboard and screen readers out of it.
+// While it is open, the rest of the page is inert instead, so focus stays in the drawer until it closes.
 const wide = matchMedia('(min-width: 900px)');
-const syncDrawer = () => { $('drawer').inert = !wide.matches && !$('drawer').classList.contains('open'); };
+const syncDrawer = () => { const open = $('drawer').classList.contains('open'); $('drawer').inert = !wide.matches && !open; $('app').inert = !wide.matches && open; };
 async function openDrawer() { await renderChats(); $('drawer').classList.add('open'); $('scrim').hidden = false; syncDrawer(); $('drawer').querySelector('button')?.focus(); }
 function closeDrawer() { const was = $('drawer').classList.contains('open'); armed.clear(); $('drawer').classList.remove('open'); $('scrim').hidden = true; syncDrawer(); if (was && !wide.matches) $('menuBtn').focus(); }
 wide.addEventListener('change', syncDrawer); syncDrawer();
@@ -1260,6 +1287,10 @@ document.addEventListener('keydown', (e) => {
 // hidden as the choice changes, but every field is saved, so switching back finds the old values.
 function formValues() { const v = { ...cfg }; for (const f of backend.fields) { const el = $('f-' + f.id); if (el) v[f.id] = el.value.trim(); } return v; }
 const shows = (f, v) => (!f.when ? true : typeof f.when === 'function' ? !!f.when(v) : f.when.includes(v.provider));
+// Settings in groups: what writes the prompts, that provider's own fields, the prompt build, and the rarely
+// changed ones under Advanced. A group whose fields all are hidden for the chosen provider is hidden too.
+const ADVANCED = new Set(['effort', 'localUrl', 'localKey', 'localCtx']);
+const groupOf = (f) => (f.id === 'provider' ? 'provider' : f.id === 'build' ? 'build' : ADVANCED.has(f.id) ? 'adv' : 'model');
 function syncSettings() {
   const v = formValues();
   for (const f of backend.fields) {
@@ -1267,18 +1298,37 @@ function syncSettings() {
     el.closest('.field').hidden = !shows(f, v);
     if (typeof f.placeholder === 'function') el.placeholder = f.placeholder(v) ?? '';
   }
+  for (const g of $('setFields').querySelectorAll('[data-group]')) g.hidden = ![...g.querySelectorAll('.field')].some((x) => !x.hidden);
+  const legend = $('setFields').querySelector('[data-group="model"] legend');
+  if (legend) legend.textContent = PROVIDER?.cards?.[v.provider]?.[0] ?? 'Model';
   const about = $('setFields').querySelector('.about'); if (about) about.textContent = bv(backend.about, v) ?? '';
 }
+function fieldHTML(f) {
+  const id = 'f-' + f.id, hint = f.hint ? ` aria-describedby="h-${f.id}"` : '';
+  const control = f.type === 'select'
+    ? `<select id="${id}"${hint}>${f.options.map(([v, l]) => `<option value="${esc(v)}"${cfg[f.id] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+    : `<input id="${id}" type="${f.type}" autocomplete="off"${hint} placeholder="${typeof f.placeholder === 'string' ? esc(f.placeholder) : ''}" value="${esc(cfg[f.id] ?? '')}">`;
+  return `<div class="field"><label for="${id}">${esc(f.label)}</label>${control}${f.hint ? `<small id="h-${f.id}">${esc(f.hint)}</small>` : ''}</div>`;
+}
 function openSettings(focus) {
-  const about = bv(backend.about);
-  $('setFields').innerHTML = (about ? `<p class="about">${esc(about)}</p>` : '') + backend.fields.map((f) => `<label class="field">${esc(f.label)}${f.type === 'select'
-    ? `<select id="f-${f.id}">${f.options.map(([v, l]) => `<option value="${esc(v)}"${cfg[f.id] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
-    : `<input id="f-${f.id}" type="${f.type}" autocomplete="off" placeholder="${typeof f.placeholder === 'string' ? esc(f.placeholder) : ''}" value="${esc(cfg[f.id] ?? '')}">`}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</label>`).join('');
+  const about = bv(backend.about), by = (g) => backend.fields.filter((f) => groupOf(f) === g).map(fieldHTML).join('');
+  const set = (g, legend, extra = '') => { const body = by(g); return body || extra ? `<fieldset data-group="${g}"><legend>${legend}</legend>${extra}${body}</fieldset>` : ''; };
+  const adv = by('adv');
+  $('setFields').innerHTML = set('provider', 'What writes the prompts', about ? `<p class="about">${esc(about)}</p>` : '')
+    + set('model', 'Model') + set('build', 'Instructions sent to the model')
+    + (adv ? `<details class="adv" data-group="adv"><summary>Advanced</summary>${adv}</details>` : '');
   syncSettings();
-  armed.clear(); $('wipeBtn').textContent = 'Delete all data';
+  armed.clear(); syncWipe();
   $('settings').showModal();
   const el = focus && $('f-' + focus);
-  if (el && !el.closest('.field').hidden) el.focus();
+  if (el && !el.closest('.field').hidden) { const d = el.closest('details'); if (d) d.open = true; el.focus(); }
+}
+// Deleting everything takes two steps: the first names what goes, the second deletes it.
+function syncWipe() {
+  const on = armed.has('wipe');
+  $('wipeConfirm').hidden = !on; $('wipeCancel').hidden = !on;
+  $('wipeBtn').textContent = on ? 'Delete everything' : 'Delete all data…';
+  $('wipeBtn').classList.toggle('armed', on);
 }
 
 // ---------- events ----------
@@ -1317,6 +1367,12 @@ $('input').addEventListener('paste', async (e) => {
   e.preventDefault(); attachFile(f);
 });
 $('sendBtn').addEventListener('click', () => send());
+// Example ideas, as chips under the input on a new chat: a tap fills the input and picks the example's mode.
+$('examples').innerHTML = EXAMPLES.map((e, i) => `<button class="chip" data-ex="${i}">${esc(e.text)}<small>${e.mode}</small></button>`).join('');
+$('examples').addEventListener('click', (e) => {
+  const ex = e.target.closest('[data-ex]'); if (!ex) return;
+  const x = EXAMPLES[ex.dataset.ex]; prefs.mode = x.mode; syncControls(); $('input').value = x.text; autosize(); $('input').focus();
+});
 $('sparkBtn').addEventListener('click', spark);
 $('sparks').addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) { $('sparks').hidden = true; return; }
@@ -1426,8 +1482,6 @@ thread.addEventListener('input', (e) => {
   const run = chat.runs[e.target.closest('.run').dataset.i]; (run.fbDraft ??= { issues: [] }).note = e.target.value;
 });
 thread.addEventListener('click', (e) => {
-  const ex = e.target.closest('[data-ex]');
-  if (ex) { const x = EXAMPLES[ex.dataset.ex]; prefs.mode = x.mode; syncControls(); $('input').value = x.text; autosize(); $('input').focus(); return; }
   if (e.target.closest('[data-act="settings"]')) return openSettings();
   if (e.target.closest('[data-act="setup"]')) return openSettings(bv(backend.needsField));
   const prov = e.target.closest('[data-provider]');
@@ -1568,14 +1622,25 @@ $('setForm').addEventListener('submit', (e) => {
 // What the app can do (images, the demo, the first screen, the test bench's text) follows the settings at once.
 function settingsChanged() {
   store.set('ruvet.settings', cfg);
+  syncSummary();
   capsReady = loadCaps();
   if (!chat.runs.length) renderThread();
   if (document.body.dataset.view === 'test') renderTest();
-  capsReady.then(() => { if (!chat.runs.length && !running) renderThread(); });
+  capsReady.then(() => { syncSummary(); if (!chat.runs.length && !running) renderThread(); });
 }
-$('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').close(); });
+// Only a click on the backdrop closes Settings: the click must land outside the dialog's box. (A click on the
+// dialog's own edge also has the dialog as its target, and must not close it.)
+$('settings').addEventListener('click', (e) => {
+  if (e.target !== $('settings')) return;
+  const r = $('settings').getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('settings').close();
+});
+$('setClose').addEventListener('click', () => $('settings').close());
+$('setCancel').addEventListener('click', () => $('settings').close());
+$('settings').addEventListener('close', () => { armed.delete('wipe'); syncWipe(); });
+$('wipeCancel').addEventListener('click', () => { armed.delete('wipe'); syncWipe(); $('wipeBtn').focus(); });
 $('wipeBtn').addEventListener('click', async () => {
-  if (!confirmTap('wipe')) { $('wipeBtn').textContent = 'Sure? Chats, library, memory, settings'; return; }
+  if (!confirmTap('wipe')) { syncWipe(); return; }
   for (const k of ['settings', 'prefs', 'memory', 'library', 'kit', 'bench']) { try { localStorage.removeItem('ruvet.' + k); } catch { /* unavailable */ } }
   await idb('readwrite', (s) => s.clear()).catch(() => {});
   location.reload();
@@ -1596,5 +1661,5 @@ window.addEventListener('storage', (e) => {
 if (peers) peers.onmessage = () => renderChats();
 syncControls(); setView('studio'); renderThread(); renderChats();
 if (desktop.matches) $('input').focus();
-capsReady.then((c) => { if (c?.off && !chat.runs.length) renderThread(); });
+capsReady.then((c) => { syncSummary(); if (c?.off && !chat.runs.length) renderThread(); });
 };
