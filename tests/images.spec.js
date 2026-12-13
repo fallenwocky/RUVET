@@ -163,8 +163,10 @@ for (const kind of ['web', 'artifact']) {
     const memory = await page.evaluate(() => JSON.parse(localStorage.getItem('ruvet.memory')));
     expect(memory.feedback).toHaveLength(1);
     expect(memory.feedback[0]).toMatchObject({ verdict: 'worked', fid: 100 });
-    // The kept review survives a reload.
+    // The kept review survives a reload (which opens a new chat, so the old one is opened from the list).
     await page.reload();
+    await expect(page.locator('#chats .open').first()).toBeAttached();
+    await page.evaluate(() => document.querySelector('#chats .open').click());
     await expect(page.locator('.review')).toContainText('Best of 3 renders: render 2 is shown and counted');
   });
 }
