@@ -54,14 +54,32 @@
     for (let i = 0; i < w.length; i++) { const n = T.near.get(w.slice(0, i) + w.slice(i + 1)); if (ok(n)) return n; }
     return null;
   }
-  const TAG_SKIP = /^(masterpiece|(best|amazing|great|good|normal|high|low|worst|bad) quality|(very )?aesthetic|(very )?displeasing|newest|recent|mid|early|old|year \d{4}|safe|general|sensitive|nsfw|explicit|questionable|break|(score|source|rating)( \w+)+|very awa|worst aesthetic|absurdres|highres|lowres)$/;
+  const TAG_SKIP = /^(masterpiece|(best|amazing|great|good|normal|high|low|worst|bad) quality|(very )?aesthetic|(very )?displeasing|newest|recent|mid|early|old|year \d{4}|safe|general|sensitive|nsfw|explicit|questionable|break|and|addcomm|addbase|addrow|addcol|(score|source|rating)( \w+)+|very awa|worst aesthetic|absurdres|highres|lowres)$/;
   // Aliases that prompts use on purpose and models know well.
   const ALIAS_OK = new Set(['text', 'hires']);
+  // Prompt keywords (BREAK, AND and Regional Prompter's), written in capitals on purpose: neither tags nor findings.
+  const CONTROL = new Set(['BREAK', 'AND', 'ADDCOMM', 'ADDBASE', 'ADDROW', 'ADDCOL']);
+  // Kaomoji tags keep their underscore: Danbooru and the models know them as o_o, not "o o".
+  const KAOMOJI = new Set(['o_o', '^_^', 'x_x', '3_3', '0_0', '>_<', 'u_u', '@_@', '=_=', '+_+', '._.', 't_t']);
+  const KAOMOJI_SPACED = new Map([...KAOMOJI].map((k) => [k.replace(/_/g, ' '), k]));
+  // LoRA and embedding calls, prompt editing [a:b:5] and wildcards {a|b}: syntax, not tag names.
+  const SYNTAX = /[<>[\]{}|]/;
+  // A single tag longer than this is not a tag: the regular-expression checks skip it, so pasted junk cannot make them slow.
+  const LONG = 200;
+  // Trailing closing brackets, cut with a loop: a pattern such as /\)+$/ takes quadratic time on a long run of them.
+  const stripClose = (s) => { let k = s.length; while (k > 0 && s[k - 1] === ')') k--; return s.slice(0, k); };
+  const stripOpen = (s) => { let k = 0; while (k < s.length && s[k] === '(') k++; return s.slice(k); };
+  // One tag as the checks compare it: lowercase, without its brackets and its weight.
+  const normTag = (t) => stripClose(stripOpen(t.toLowerCase())).replace(/:(\d*\.)?\d+$/, '').trim();
   function tagFindings(T, tags, negTags, skip) {
     const alias = new Set(), near = new Set(), maybe = new Set(), unknown = new Set();
     const check = (list, neg) => {
       for (const raw of list.slice(0, 80)) {
-        const t = raw.toLowerCase().replace(/\\([()])/g, '$1').replace(/_/g, ' ').replace(/^\(+/, '').replace(/:\d+(\.\d+)?\)*$/, '').trim().replace(/^([^(]*)\)+$/, '$1').trim();
+        if (raw.length > LONG) continue;
+        let t = raw.toLowerCase().replace(/\\([()])/g, '$1').replace(/_/g, ' ').replace(/^\(+/, '').replace(/:\d+(\.\d+)?\)*$/, '').trim();
+        if (!t.includes('(')) t = stripClose(t).trim();
+        // o_o written with its underscore is the Danbooru tag; written "o o" it is an alias of it.
+        if (KAOMOJI_SPACED.has(t) && raw.includes('_')) t = KAOMOJI_SPACED.get(t);
         if (!t || t.length > 60 || /[<>:[\]{}|]/.test(t) || TAG_SKIP.test(t) || skip.has(t) || t.split(' ').length > 5 || T.known.has(t)) continue;
         const a = T.alias.get(t);
         if (a && !ALIAS_OK.has(t)) { alias.add(`${t} → ${a}`); continue; }
@@ -83,12 +101,36 @@
   // The house style's Banned field (Memory tab) as a list: comma-separated, at most four words each; "*" stands for any
   // letters inside one word, so "cat *" catches cat ears and cat tail. Prose that the style helper wrote simply never matches.
   function bannedList(text) {
-    return String(text ?? '').toLowerCase().split(/[,;\n]/).map((x) => x.replace(/_/g, ' ').trim().replace(/\s+/g, ' '))
+    return String(text ?? '').toLowerCase().split(/[,;\n]/).map((x) => x.replace(/_/g, ' ').trim().replace(/\s+/g, ' ').replace(/\*+/g, '*'))
       .filter((x) => x.split(' ').length <= 4 && x.replace(/[^a-z0-9]/g, '').length >= 2).slice(0, 30);
+  }
+  // A term with a "*" is matched by stepping once through the text with the set of places in the term still possible
+  // (no backtracking): as a regular expression, "*a*a*a" against a long word took seconds.
+  const isAlnum = (c) => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+  function wildHit(term, flat) {
+    const m = term.length, n = flat.length;
+    // Every fixed piece has to be there, in order; most terms stop here.
+    let at = 0;
+    for (const piece of term.split('*')) { if (!piece) continue; const k = flat.indexOf(piece, at); if (k < 0) return false; at = k + piece.length; }
+    const enter = (set, j) => { while (j < m && term[j] === '*') set.add(j++); set.add(j); };
+    let cur = new Set();
+    for (let i = 0; i <= n; i++) {
+      if (i === 0 || !isAlnum(flat[i - 1])) enter(cur, 0);
+      if (cur.has(m) && (i === n || !isAlnum(flat[i]))) return true;
+      if (i === n || !cur.size) continue;
+      const c = flat[i], next = new Set();
+      for (const j of cur) {
+        if (j === m) continue;
+        if (term[j] === '*') { if (isAlnum(c) || c === '-') enter(next, j); } else if (term[j] === c) enter(next, j + 1);
+      }
+      cur = next;
+    }
+    return false;
   }
   function bannedHits(text, low) {
     const flat = low.replace(/_/g, ' ');
-    return bannedList(text).filter((b) => new RegExp('(^|[^a-z0-9])' + b.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-z0-9-]*') + '([^a-z0-9]|$)').test(flat));
+    return bannedList(text).filter((b) => (b.includes('*') ? wildHit(b, flat)
+      : new RegExp('(^|[^a-z0-9])' + b.replace(/[.+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(flat)));
   }
 
   // ---------- reading a pasted prompt or a PNG ----------
@@ -155,7 +197,7 @@
     const found = (list) => list.filter(has);
     const banned = bannedHits(opts.banned, low);
     if (banned.length) add('warn', `Your house style bans: ${banned.join(', ')}`, 'house');
-    const weights = [...pos.matchAll(/\(([^()]+):(\d(?:\.\d+)?)\)/g)];
+    const weights = [...pos.matchAll(/\(([^()]+):(\d*\.?\d+)\)/g)];
     const pseudo = found(['perfect anatomy', 'perfect hands', 'correct anatomy', 'detailed hands', 'five fingers', 'anatomically correct']);
     if (pseudo.length) add('error', `Anatomy pseudo-terms do not fix anatomy: ${pseudo.join(', ')}`);
     const filler = found(['ultra detailed', 'ultra-detailed', 'highly detailed', '8k', '4k', 'stunning', 'intricate', 'ornate']);
@@ -193,7 +235,7 @@
       const realNeg = neg.trim() && !/^none\b/i.test(neg.trim());
       if (target === 'midjourney' && realNeg) add('warn', 'Midjourney has no negative field: negatives go into the prompt as --no a, b');
       if ((target === 'flux' || target === 'gpt-image') && realNeg) add('info', `${targetInfo(target).label} usually has no working negative prompt: phrase avoidance in the positive`);
-      if (target !== 'midjourney' && /\s--(ar|no|stylize|chaos|v)\b/.test(pos)) add('error', 'Midjourney parameters in a prompt for another model');
+      if (target !== 'midjourney' && /(^|\s)--(ar|no|stylize|chaos|v)\b/.test(pos)) add('error', 'Midjourney parameters in a prompt for another model');
     } else {
       let tagPart = pos, sentences = 0;
       if (pack === 'HYBRID') {
@@ -211,18 +253,19 @@
       if (pack === 'TAG') {
         if (weights.some((w) => +w[2] > 1.4)) add('error', 'A weight above 1.4');
         if (weights.length > 4) add('warn', `${weights.length} weighted tags — the limit is 4`);
-        const upper = tags.filter((t) => /[A-Z]/.test(t) && t !== 'BREAK');
+        const upper = tags.filter((t) => /[A-Z]/.test(t) && !CONTROL.has(t) && !SYNTAX.test(t));
         if (upper.length) add('warn', `Uppercase in tags: ${upper.slice(0, 3).join(', ')}`);
       } else if (weights.length > 2) add('warn', `${weights.length} weighted tags — the hybrid pack allows 2`);
       if (target === 'anima_aesthetic' && /score_\d/.test(low + ' ' + neg.toLowerCase())) add('error', 'Anima Aesthetic takes no score tags anywhere');
       if (target === 'pony' && !/score_9/.test(low)) add('warn', 'Pony expects the score_9, score_8_up, score_7_up base');
       const negTags = neg.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
       if (negTags.length > negCap) add('warn', `${negTags.length} negative tags — the cap is ${negCap}`);
-      const posSet = new Set(tags.map((t) => t.toLowerCase().replace(/^\(|:\d.*$/g, '')));
-      const clash = negTags.filter((t) => posSet.has(t));
+      // Both sides compared the same way: ((solo)) in the positive and solo in the negative contradict.
+      const norm = tags.map(normTag), word = (t) => t && !CONTROL.has(t.toUpperCase());
+      const posSet = new Set(norm.filter(word));
+      const clash = negTags.filter((t) => word(normTag(t)) && posSet.has(normTag(t)));
       if (clash.length) add('error', `Negative contradicts positive: ${clash.join(', ')}`);
-      const norm = tags.map((t) => t.toLowerCase().replace(/^\(+|\)+$/g, '').replace(/:\d(\.\d+)?$/, '').trim());
-      const dup = [...new Set(norm.filter((t, i) => norm.indexOf(t) !== i))];
+      const dup = [...new Set(norm.filter((t, i) => word(t) && norm.indexOf(t) !== i))];
       if (dup.length) add('warn', `Repeated tags: ${dup.join(', ')}`, 'bloat');
       const ONE = { framing: ['portrait', 'upper body', 'cowboy shot', 'full body', 'wide shot'], angle: ['from side', 'from behind', 'from above', 'from below', 'straight-on'],
         gaze: ['looking at viewer', 'looking away', 'looking down', 'looking up', 'looking back', 'looking to the side', 'looking afar'],
@@ -233,9 +276,9 @@
       const QUAL = ['masterpiece', 'best quality', 'absurdres', 'high quality', 'highres', 'very aesthetic', 'amazing quality', 'great quality', 'newest', 'ultra detailed', 'extremely detailed', 'detailed'];
       const q = norm.filter((t) => QUAL.includes(t));
       if (q.length > 3) add('warn', `Quality pile: ${q.join(', ')}`, 'bloat');
-      const under = norm.filter((t) => t.includes('_') && !/^(score_|source_|rating_)/.test(t));
+      const under = norm.filter((t) => t.includes('_') && !/^(score_|source_|rating_)/.test(t) && !KAOMOJI.has(t) && !SYNTAX.test(t));
       if (under.length) add('warn', `Underscores inside tags (use spaces): ${under.slice(0, 4).join(', ')}`);
-      const paren = tags.filter((t) => /\w \([^:)]+\)$/.test(t) && !t.includes('\\('));
+      const paren = tags.filter((t) => t.length <= LONG && /\w \([^:)]+\)$/.test(t) && !t.includes('\\('));
       if (paren.length) add('warn', `Unescaped parentheses in tag names: ${paren.slice(0, 3).join(', ')}`);
       if ((target === 'anima' || target === 'anima_aesthetic') && norm.includes('general')) add('error', 'Anima\'s safety tag is "safe", not "general"');
       if (target === 'pony' && !norm.some((t) => t.startsWith('rating_'))) add('warn', 'Pony expects a rating_safe / rating_questionable / rating_explicit tag');
@@ -260,14 +303,16 @@
     for (const seg of text.split(',')) {
       const lead = seg.match(/^\s*/)[0], body = seg.slice(lead.length).trimEnd(), trail = seg.slice(lead.length + body.length);
       // LoRA and embedding calls, BREAK, prompt editing [a:b:5], wildcards {a|b} and multi-line tags are left alone.
-      if (!body || /[<>[\]{}|\n\r]/.test(body) || body === 'BREAK') { kept.push(seg); continue; }
-      const open = body.match(/^\(*/)[0].length, tail = body.slice(open).match(/(:\d+(?:\.\d+)?)?(\)*)$/);
+      // So are control keywords (BREAK, AND, ADDCOMM…) and anything too long to be a tag.
+      if (!body || /[<>[\]{}|\n\r]/.test(body) || CONTROL.has(body) || body.length > LONG) { kept.push(seg); continue; }
+      const open = body.length - stripOpen(body).length, inner = body.slice(open), closed = stripClose(inner);
+      const weight = closed.match(/:\d+(?:\.\d+)?$/)?.[0] ?? '', closing = inner.length - closed.length;
       // Only as many closing brackets as there are opening ones belong to the weight: "name (series)" keeps its own.
-      const suf = tail[2].length > open ? ')'.repeat(open) : tail[0], pre = body.slice(0, open);
+      const suf = closing > open ? ')'.repeat(open) : weight + ')'.repeat(closing), pre = body.slice(0, open);
       let core = body.slice(open, body.length - suf.length);
       if (!core.trim()) { kept.push(seg); continue; }
       const before = core;
-      if (core.includes('_') && !/^(score|source|rating)_/i.test(core) && /[A-Za-z]/.test(core) && !(TAGS && TAGS.known.has(core.toLowerCase()))) core = core.replace(/_/g, ' ');
+      if (core.includes('_') && !/^(score|source|rating)_/i.test(core) && /[A-Za-z]/.test(core) && !KAOMOJI.has(core.toLowerCase()) && !(TAGS && TAGS.known.has(core.toLowerCase()))) core = core.replace(/_/g, ' ');
       if (pack === 'TAG' && /[A-Z]/.test(core)) core = core.toLowerCase();
       if (TAGS && !core.includes('\\') && !core.includes('(')) {
         const low = core.toLowerCase();

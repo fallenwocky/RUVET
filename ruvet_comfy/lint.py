@@ -140,11 +140,14 @@ _tags_cache = None
 
 
 def load_tags():
-    """The tag list that ships in docs/data, read once."""
+    """The tag list that ships in docs/data, read once; None when the file is missing or unreadable (no tag check then)."""
     global _tags_cache
     if _tags_cache is None:
-        with open(_TAGS_FILE, encoding='utf-8') as f:
-            _tags_cache = parse_tags(f.read())
+        try:
+            with open(_TAGS_FILE, encoding='utf-8') as f:
+                _tags_cache = parse_tags(f.read())
+        except (OSError, UnicodeDecodeError):
+            return None
     return _tags_cache
 
 
@@ -178,8 +181,34 @@ def near_tag(T, w):
     return None
 
 
-TAG_SKIP = _rx(r'^(masterpiece|(best|amazing|great|good|normal|high|low|worst|bad) quality|(very )?aesthetic|(very )?displeasing|newest|recent|mid|early|old|year ' + D + r'{4}|safe|general|sensitive|nsfw|explicit|questionable|break|(score|source|rating)( ' + W + r'+)+|very awa|worst aesthetic|absurdres|highres|lowres)\Z')
+TAG_SKIP = _rx(r'^(masterpiece|(best|amazing|great|good|normal|high|low|worst|bad) quality|(very )?aesthetic|(very )?displeasing|newest|recent|mid|early|old|year ' + D + r'{4}|safe|general|sensitive|nsfw|explicit|questionable|break|and|addcomm|addbase|addrow|addcol|(score|source|rating)( ' + W + r'+)+|very awa|worst aesthetic|absurdres|highres|lowres)\Z')
 ALIAS_OK = {'text', 'hires'}
+CONTROL = {'BREAK', 'AND', 'ADDCOMM', 'ADDBASE', 'ADDROW', 'ADDCOL'}
+KAOMOJI = {'o_o', '^_^', 'x_x', '3_3', '0_0', '>_<', 'u_u', '@_@', '=_=', '+_+', '._.', 't_t'}
+KAOMOJI_SPACED = {k.replace('_', ' '): k for k in KAOMOJI}
+SYNTAX = _rx(r'[<>\[\]{}|]')
+LONG = 200
+
+
+def strip_close(s):
+    k = len(s)
+    while k > 0 and s[k - 1] == ')':
+        k -= 1
+    return s[:k]
+
+
+def strip_open(s):
+    k = 0
+    while k < len(s) and s[k] == '(':
+        k += 1
+    return s[k:]
+
+
+_WEIGHT_END = _rx(':(' + D + r'*\.)?' + D + r'+\Z')
+
+
+def norm_tag(t):
+    return trim(_WEIGHT_END.sub('', strip_close(strip_open(lower(t))), count=1))
 
 
 def tag_findings(T, tags, neg_tags, skip):
@@ -187,14 +216,18 @@ def tag_findings(T, tags, neg_tags, skip):
 
     def check(lst, neg):
         for raw in lst[:80]:
+            if len(raw) > LONG:
+                continue
             t = lower(raw)
             t = re.sub(r'\\([()])', r'\1', t)
             t = t.replace('_', ' ')
             t = re.sub(r'\A\(+', '', t, count=1)
             t = re.sub(':' + D + '+(\\.' + D + r'+)?\)*\Z', '', t, count=1)
             t = trim(t)
-            t = re.sub(r'\A([^(]*)\)+\Z', r'\1', t, count=1)
-            t = trim(t)
+            if '(' not in t:
+                t = trim(strip_close(t))
+            if t in KAOMOJI_SPACED and '_' in raw:
+                t = KAOMOJI_SPACED[t]
             if (not t or len(t) > 60 or re.search(r'[<>:\[\]{}|]', t) or TAG_SKIP.search(t) or t in skip
                     or len(t.split(' ')) > 5 or t in T.known):
                 continue
@@ -229,18 +262,63 @@ def tag_findings(T, tags, neg_tags, skip):
 def banned_list(text):
     out = []
     for x in re.split(r'[,;\n]', lower(_u16(text) if text is not None else '')):
-        x = re.sub(S + '+', ' ', trim(x.replace('_', ' ')))
+        x = re.sub(r'\*+', '*', re.sub(S + '+', ' ', trim(x.replace('_', ' '))))
         if len(x.split(' ')) <= 4 and len(re.sub(r'[^a-z0-9]', '', x)) >= 2:
             out.append(x)
     return out[:30]
+
+
+def _alnum(c):
+    return 'a' <= c <= 'z' or '0' <= c <= '9'
+
+
+def _wild_hit(term, flat):
+    # As wildHit in docs/lint.js: one pass through the text with the set of places in the term still possible.
+    m, n = len(term), len(flat)
+    at = 0
+    for piece in term.split('*'):
+        if not piece:
+            continue
+        k = flat.find(piece, at)
+        if k < 0:
+            return False
+        at = k + len(piece)
+
+    def enter(st, j):
+        while j < m and term[j] == '*':
+            st.add(j)
+            j += 1
+        st.add(j)
+
+    cur = set()
+    for i in range(n + 1):
+        if i == 0 or not _alnum(flat[i - 1]):
+            enter(cur, 0)
+        if m in cur and (i == n or not _alnum(flat[i])):
+            return True
+        if i == n or not cur:
+            continue
+        c, nxt = flat[i], set()
+        for j in cur:
+            if j == m:
+                continue
+            if term[j] == '*':
+                if _alnum(c) or c == '-':
+                    enter(nxt, j)
+            elif term[j] == c:
+                enter(nxt, j + 1)
+        cur = nxt
+    return False
 
 
 def banned_hits(text, low):
     flat = low.replace('_', ' ')
     hits = []
     for b in banned_list(text):
-        pat = _js_escape(b, '.+?^${}()|[]\\').replace('*', '[a-z0-9-]*')
-        if re.search('(^|[^a-z0-9])' + pat + r'([^a-z0-9]|\Z)', flat):
+        if '*' in b:
+            if _wild_hit(b, flat):
+                hits.append(b)
+        elif re.search('(^|[^a-z0-9])' + _js_escape(b, '.+?^${}()|[]\\') + r'([^a-z0-9]|\Z)', flat):
             hits.append(b)
     return hits
 
@@ -271,7 +349,7 @@ def split_pasted(text):
 
 
 # ---------- lint ----------
-_WEIGHT = _rx(r'\(([^()]+):(' + D + r'(?:\.' + D + r'+)?)\)')
+_WEIGHT = _rx(r'\(([^()]+):(' + D + r'*\.?' + D + r'+)\)')
 _SENT_END = _rx(r'[.!?](' + S + r'|\Z)')
 _HYBRID_CUT = _rx(r'\.' + S + r'+[A-Z]')
 _PSEUDO = ['perfect anatomy', 'perfect hands', 'correct anatomy', 'detailed hands', 'five fingers', 'anatomically correct']
@@ -395,7 +473,7 @@ def lint(target, pos, neg='', tags=None, banned='', meta=None):
             add('warn', 'Midjourney has no negative field: negatives go into the prompt as --no a, b')
         if target in ('flux', 'gpt-image') and real_neg:
             add('info', label + ' usually has no working negative prompt: phrase avoidance in the positive')
-        if target != 'midjourney' and re.search(S + '--(ar|no|stylize|chaos|v)(?![A-Za-z0-9_])', pos):
+        if target != 'midjourney' and re.search('(^|' + S + ')--(ar|no|stylize|chaos|v)(?![A-Za-z0-9_])', pos):
             add('error', 'Midjourney parameters in a prompt for another model')
     else:
         tag_part, sentences = pos, 0
@@ -421,7 +499,7 @@ def lint(target, pos, neg='', tags=None, banned='', meta=None):
                 add('error', 'A weight above 1.4')
             if len(weights) > 4:
                 add('warn', '%d weighted tags — the limit is 4' % len(weights))
-            upper = [t for t in tags_ if re.search('[A-Z]', t) and t != 'BREAK']
+            upper = [t for t in tags_ if re.search('[A-Z]', t) and t not in CONTROL and not SYNTAX.search(t)]
             if upper:
                 add('warn', 'Uppercase in tags: ' + ', '.join(upper[:3]))
         elif len(weights) > 2:
@@ -433,14 +511,18 @@ def lint(target, pos, neg='', tags=None, banned='', meta=None):
         neg_tags = [t for t in (lower(trim(x)) for x in neg.split(',')) if t]
         if len(neg_tags) > neg_cap:
             add('warn', '%d negative tags — the cap is %d' % (len(neg_tags), neg_cap))
-        pos_set = {re.sub(r'\A\(|:' + D + '[^' + NL + r']*\Z', '', lower(t)) for t in tags_}
-        clash = [t for t in neg_tags if t in pos_set]
+        norm = [norm_tag(t) for t in tags_]
+
+        def word(t):
+            return bool(t) and _py(t).upper() not in CONTROL
+
+        pos_set = {t for t in norm if word(t)}
+        clash = [t for t in neg_tags if word(norm_tag(t)) and norm_tag(t) in pos_set]
         if clash:
             add('error', 'Negative contradicts positive: ' + ', '.join(clash))
-        norm = [trim(re.sub(':' + D + r'(\.' + D + r'+)?\Z', '', re.sub(r'\A\(+|\)+\Z', '', lower(t)), count=1)) for t in tags_]
         dup = []
         for i, t in enumerate(norm):
-            if norm.index(t) != i and t not in dup:
+            if word(t) and norm.index(t) != i and t not in dup:
                 dup.append(t)
         if dup:
             add('warn', 'Repeated tags: ' + ', '.join(dup), 'bloat')
@@ -455,10 +537,10 @@ def lint(target, pos, neg='', tags=None, banned='', meta=None):
         q = [t for t in norm if t in _QUAL]
         if len(q) > 3:
             add('warn', 'Quality pile: ' + ', '.join(q), 'bloat')
-        under = [t for t in norm if '_' in t and not re.match('(score_|source_|rating_)', t)]
+        under = [t for t in norm if '_' in t and not re.match('(score_|source_|rating_)', t) and t not in KAOMOJI and not SYNTAX.search(t)]
         if under:
             add('warn', 'Underscores inside tags (use spaces): ' + ', '.join(under[:4]))
-        paren = [t for t in tags_ if re.search(W + r' \([^:)]+\)\Z', t) and '\\(' not in t]
+        paren = [t for t in tags_ if len(t) <= LONG and re.search(W + r' \([^:)]+\)\Z', t) and '\\(' not in t]
         if paren:
             add('warn', 'Unescaped parentheses in tag names: ' + ', '.join(paren[:3]))
         if target in ('anima', 'anima_aesthetic') and 'general' in norm:
@@ -482,7 +564,7 @@ def lint(target, pos, neg='', tags=None, banned='', meta=None):
 # ---------- fix ----------
 _FIX_SKIP = _rx(r'[<>\[\]{}|\n\r]')
 _LEAD = _rx('^' + S + '*')
-_TAIL = _rx(r'(:' + D + r'+(?:\.' + D + r'+)?)?(\)*)\Z')
+_TAIL_WEIGHT = _rx(':' + D + r'+(?:\.' + D + r'+)?\Z')
 _PAREN_NAME = _rx(W + r' \([^:)]+\)\Z')
 
 
@@ -492,12 +574,15 @@ def _fix_tags(text, pack, TAGS, is_neg, changes):
         lead = _LEAD.match(seg).group(0)
         body = trim_end(seg[len(lead):])
         trail = seg[len(lead) + len(body):]
-        if not body or _FIX_SKIP.search(body) or body == 'BREAK':
+        if not body or _FIX_SKIP.search(body) or body in CONTROL or len(body) > LONG:
             kept.append(seg)
             continue
-        opn = len(re.match(r'\(*', body).group(0))
-        tail = _TAIL.search(body[opn:])
-        suf = ')' * opn if len(tail.group(2)) > opn else tail.group(0)
+        opn = len(body) - len(strip_open(body))
+        inner = body[opn:]
+        closed = strip_close(inner)
+        wm = _TAIL_WEIGHT.search(closed)
+        weight, closing = (wm.group(0) if wm else ''), len(inner) - len(closed)
+        suf = ')' * opn if closing > opn else weight + ')' * closing
         pre = body[:opn]
         core = body[opn:len(body) - len(suf)]
         if not trim(core):
@@ -505,7 +590,7 @@ def _fix_tags(text, pack, TAGS, is_neg, changes):
             continue
         before = core
         if ('_' in core and not re.match('(score|source|rating)_', core, re.I | re.A) and re.search('[A-Za-z]', core)
-                and not (TAGS and lower(core) in TAGS.known)):
+                and lower(core) not in KAOMOJI and not (TAGS and lower(core) in TAGS.known)):
             core = core.replace('_', ' ')
         if pack == 'TAG' and re.search('[A-Z]', core):
             core = lower(core)
