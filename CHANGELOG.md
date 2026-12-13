@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+- Description models (Tsubaki.3, Flux, Qwen-Image, GPT-image, Midjourney) could return a negative that was a note, not terms: "platform default (delete \"nsfw\" or \"nude\" if present) + child, aged down, …". The pack's wording and its demo taught it. The pack now asks for pasteable terms only (a pre-filled term to drop goes in the Render line), and the critic checks for it.
+- The lint flags instructions in a negative on every model ("platform default", "keep", "delete", "if present", a ` + ` between words, quotation marks); the Python copy does the same.
+
 ### Added (ComfyUI node)
 - *RUVET. Prompt Lint*, a ComfyUI custom node: clone the repository into `custom_nodes/` (or install it by Git URL in ComfyUI Manager). It takes the prompt, the model and optionally the negative, banned words and the tag check; passes the prompt on to the text encoders, and gives the findings as a text report. No API key, no network, no Python packages.
 - A fix step, `fix()` in `docs/lint.js`: underscores, Danbooru aliases, clear misspellings, repeated tags, anatomy pseudo-terms, unescaped parentheses and uppercase on tag models. Weights, LoRA calls, `BREAK`, prompt editing and hybrid sentences are left alone; judgement calls stay findings. The node applies it by default (`apply_fixes`) and can stop the queue when a finding reaches a level (`stop_on`); the command line prints the fixed prompt with `--fix`.

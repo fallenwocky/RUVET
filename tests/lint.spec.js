@@ -156,3 +156,35 @@ test('changing the banned list re-checks the results already in the chat', async
   await expect(page.locator('.lint')).toContainText('Your house style bans: carousel, lantern');
   expect(app.calls.length).toBeGreaterThan(0);
 });
+
+// A description result once came back with a note in its negative ("platform default (delete "nsfw" or "nude" if present) + …"),
+// copied from the pack's own wording and demo. The negative is pasted as it is, so the lint flags notes on every model.
+const LEAKED_NEG = 'platform default (delete "nsfw" or "nude" if present) + child, aged down, extra fingers, duplicate, text';
+const UNDERWATER = 'A woman in her thirties sits in a worn leather armchair on the silted floor of a flooded library, her head bowed over a book open on her right thigh, her right thumb pinning the page. Sunlight falls through a collapsed ceiling at upper left in soft green-gold shafts. Gouache: opaque matte paint, visible brush strokes.';
+test('flags instructions in a negative, on every model', async () => {
+  const L = require('../docs/lint.js');
+  for (const t of L.TARGETS) {
+    const m = messages(await lint(t.id, UNDERWATER, LEAKED_NEG));
+    expect(m, t.id).toContain('The negative holds instructions, not terms to paste: platform default, if present, delete, +, quotation marks');
+  }
+  for (const neg of ['extra fingers, duplicate, text, child, aged down', 'none — avoidance is in the positive', 'none — see --no', ''])
+    expect(messages(await lint('tsubaki3', UNDERWATER, neg))).not.toContain('instructions');
+  for (const neg of ['keep the platform default', 'Platform defaults, extra fingers', 'remove nsfw if present', 'pre-filled + text', 'extra fingers, “text”'])
+    expect(messages(await lint('tsubaki3', UNDERWATER, neg)), neg).toContain('The negative holds instructions');
+});
+
+test('every pack\'s own demo negative is pasteable terms', () => {
+  const fs = require('fs'), path = require('path'), L = require('../docs/lint.js');
+  const dir = path.join(__dirname, '..', 'docs', 'prompts', 'sapphire'), PACK_TARGET = { DESCRIPTION: 'tsubaki3', TAG: 'illustrious', HYBRID: 'anima' };
+  let seen = 0;
+  for (const file of fs.readdirSync(dir)) {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8'), pack = (text.match(/<pack id="(\w+)"/) || [])[1];
+    if (!pack) continue;
+    for (const [, neg] of text.matchAll(/^negative: (.*)$/gm)) {
+      seen++;
+      const found = L.lint(PACK_TARGET[pack], 'A woman reads a book in a flooded library.', neg).items.filter((i) => /instructions/.test(i.m));
+      expect(found, `${file}: ${neg}`).toEqual([]);
+    }
+  }
+  expect(seen).toBeGreaterThanOrEqual(3);
+});
