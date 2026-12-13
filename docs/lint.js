@@ -239,5 +239,55 @@
     return { items: L, count };
   }
 
-  return { TARGETS, targetInfo, splitPasted, promptFromPng, parseTags, nearTag, tagFindings, bannedList, bannedHits, lint };
+  // ---------- fix: the repairs a machine cannot get wrong ----------
+  // Tag and hybrid packs only (the tag part of a hybrid; its sentences are left as they are). Each comma-separated tag keeps
+  // its own spacing and weight syntax; only the tag's name changes, or the tag goes. Judgement calls (a negative that
+  // contradicts the positive, too many tags, two framings) stay findings for the user. Returns { pos, neg, changes: [text] }.
+  // ruvet_comfy/lint.py is a line-by-line Python copy of this and lint(); tests/comfyui.spec.js checks they agree.
+  const PSEUDO = ['perfect anatomy', 'perfect hands', 'correct anatomy', 'detailed hands', 'five fingers', 'anatomically correct'];
+  function fixTags(text, pack, TAGS, isNeg, changes) {
+    const kept = [], seen = new Set();
+    for (const seg of text.split(',')) {
+      const lead = seg.match(/^\s*/)[0], body = seg.slice(lead.length).trimEnd(), trail = seg.slice(lead.length + body.length);
+      // LoRA and embedding calls, BREAK, prompt editing [a:b:5], wildcards {a|b} and multi-line tags are left alone.
+      if (!body || /[<>[\]{}|\n\r]/.test(body) || body === 'BREAK') { kept.push(seg); continue; }
+      const open = body.match(/^\(*/)[0].length, tail = body.slice(open).match(/(:\d+(?:\.\d+)?)?(\)*)$/);
+      // Only as many closing brackets as there are opening ones belong to the weight: "name (series)" keeps its own.
+      const suf = tail[2].length > open ? ')'.repeat(open) : tail[0], pre = body.slice(0, open);
+      let core = body.slice(open, body.length - suf.length);
+      if (!core.trim()) { kept.push(seg); continue; }
+      const before = core;
+      if (core.includes('_') && !/^(score|source|rating)_/i.test(core) && /[A-Za-z]/.test(core) && !(TAGS && TAGS.known.has(core.toLowerCase()))) core = core.replace(/_/g, ' ');
+      if (pack === 'TAG' && /[A-Z]/.test(core)) core = core.toLowerCase();
+      if (TAGS && !core.includes('\\') && !core.includes('(')) {
+        const low = core.toLowerCase();
+        if (!TAGS.known.has(low)) {
+          const a = TAGS.alias.get(low);
+          if (a && !ALIAS_OK.has(low)) core = a;
+          else if (!a && low.includes(' ')) { const n = nearTag(TAGS, low); if (n) core = n; }
+        }
+      }
+      if (/\w \([^:)]+\)$/.test(core) && !core.includes('\\(')) core = core.replace(/ \(([^:)]+)\)$/, ' \\($1\\)');
+      const key = core.toLowerCase().replace(/\\([()])/g, '$1').trim();
+      if (!isNeg && PSEUDO.includes(key)) { changes.push(`removed ${before} (anatomy pseudo-term)`); continue; }
+      if (seen.has(key)) { changes.push(`removed ${before} (repeated)`); continue; }
+      seen.add(key);
+      if (core !== before) changes.push(`${before} → ${core}`);
+      kept.push(lead + pre + core + suf + trail);
+    }
+    // A removed first tag must not leave the prompt starting with its neighbour's space.
+    return text.match(/^\s*/)[0] + kept.join(',').replace(/^\s*/, '');
+  }
+  function fix(target, pos, neg, opts = {}) {
+    const pack = targetInfo(target).pack, TAGS = opts.tags ?? null, changes = [];
+    neg = neg ?? '';
+    if (pack === 'DESCRIPTION') return { pos, neg, changes };
+    let tagPart = pos, rest = '';
+    if (pack === 'HYBRID') { const cut = pos.search(/\.\s+[A-Z]/); if (cut > 0) { tagPart = pos.slice(0, cut); rest = pos.slice(cut); } }
+    const p = fixTags(tagPart, pack, TAGS, false, changes) + rest;
+    const negChanges = [], n = fixTags(neg, pack, TAGS, true, negChanges);
+    return { pos: p, neg: n, changes: changes.concat(negChanges.map((c) => `negative: ${c}`)) };
+  }
+
+  return { TARGETS, targetInfo, splitPasted, promptFromPng, parseTags, nearTag, tagFindings, bannedList, bannedHits, lint, fix };
 });

@@ -1,0 +1,21 @@
+# The ComfyUI custom node (ruvet_comfy/, loaded through __init__.py). This file is read by the ComfyUI registry and by
+# ComfyUI Manager; the rest of the repository is a Node.js project (package.json). The node needs no Python packages.
+[project]
+name = "ruvet"
+description = "RUVET. Prompt Lint: offline checks for anime and illustration prompts (Illustrious, NoobAI, Pony, Anima, Flux and more) before they reach the text encoder. No API key, no network."
+version = "1.0.0"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = []
+classifiers = ["Operating System :: OS Independent"]
+
+[project.urls]
+Repository = "https://github.com/fallenwocky/RUVET"
+Documentation = "https://github.com/fallenwocky/RUVET#in-comfyui"
+"Bug Tracker" = "https://github.com/fallenwocky/RUVET/issues"
+
+[tool.comfy]
+# Your publisher ID from registry.comfy.org, needed only to publish there (comfy node publish).
+PublisherId = ""
+DisplayName = "RUVET. Prompt Lint"
+Icon = "https://raw.githubusercontent.com/fallenwocky/RUVET/main/docs/icons/icon-192.png"
