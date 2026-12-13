@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added (recorded demo)
+- The web app can be tried without an API key: *Watch a recorded run* on the first screen (or `?demo` in the address) fills in the first example for Illustrious and Flux and plays back recorded replies, streamed, through the real parser, lint and critic step: a FIX on the tag model, a PASS on Flux. No Claude call, no cost. Any other idea, a follow-up or a render review asks for a key. Saving a key ends the demo. The artifact, which runs on the viewer's own Claude, has no demo.
+
 ### Added (lint outside the app)
 - `bin/ruvet-lint.js`: the lint on the command line, with no API key, no network and no dependencies. It reads plain text or A1111/Forge generation parameters, the prompt inside an A1111, Forge or ComfyUI PNG, or a RUVET. result in Markdown; checks one or several models; takes `--banned` with the house style's rules; prints text, JSON or GitHub annotations; and exits 1 when a finding reaches `--fail-on`.
 - `action.yml`: the same as a GitHub Action (`uses: fallenwocky/RUVET@main`), so any repository can check its prompt files or renders in CI. CI runs it on a sample file.

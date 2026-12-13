@@ -838,12 +838,14 @@ function editorHTML(run, target, out) {
 function renderThread() {
   dirty.clear(); // a full render supersedes any queued repaint, which would otherwise replace a card the user has just focused
   if (!chat.runs.length) {
-    const need = backend.needs(cfg);
+    const need = backend.needs(cfg), demo = backend.demo?.active(cfg);
     thread.innerHTML = `<div class="empty">${GEM}<h2>One idea in, a render-ready prompt out</h2>
       <p>Describe a picture, pick the image models you use, and RUVET compiles a prompt in each model's own dialect — then checks its own work.</p>
       <div class="flow"><span>Compile</span><span>Lint</span><span>Critic</span><span>Fix</span><span>Learn from your renders</span></div>
       <div class="ex">${EXAMPLES.map((e, i) => `<button data-ex="${i}">${esc(e.text)}<small>${e.mode}</small></button>`).join('')}</div>
-      ${need ? `<button class="warnbox" data-act="settings">${esc(need)} →</button>` : ''}</div>`;
+      ${need ? `<button class="warnbox" data-act="settings">${esc(need)} →</button>` : ''}
+      ${need && backend.demo ? '<button class="btn demo" data-act="demo">No key yet? Watch a recorded run, free</button>' : ''}
+      ${demo ? '<p class="demonote">Demo: recorded replies for the first example, no Claude call and no cost. Press send to watch it. Enter an API key in <button class="link" data-act="settings">Settings</button> to use your own ideas.</p>' : ''}</div>`;
     return;
   }
   thread.innerHTML = chat.runs.map(runHTML).join('');
@@ -1125,6 +1127,13 @@ function setView(v) {
   if (v === 'memory') renderMemory();
   renderNav();
 }
+// The recorded demo of the web app: the example idea on two models, a tag model and a description model, ready to send.
+function startDemo() {
+  if (!backend.demo?.start()) return toast('The demo needs this browser to allow site storage');
+  prefs.mode = 'generate'; prefs.targets = [...backend.demo.targets]; prefs.full = true;
+  syncControls(); renderThread();
+  $('input').value = backend.demo.idea; autosize(); $('input').focus();
+}
 function syncControls() {
   $('modes').innerHTML = MODES.map((m) => `<button class="chip" data-mode="${m.id}" aria-pressed="${m.id === prefs.mode}">${m.id}</button>`).join('')
     + (prefs.mode === 'audit' ? '<button class="chip alt" data-local>check locally — free</button>' : '');
@@ -1350,6 +1359,7 @@ thread.addEventListener('click', (e) => {
   const ex = e.target.closest('[data-ex]');
   if (ex) { const x = EXAMPLES[ex.dataset.ex]; prefs.mode = x.mode; syncControls(); $('input').value = x.text; autosize(); $('input').focus(); return; }
   if (e.target.closest('[data-act="settings"]')) return openSettings();
+  if (e.target.closest('[data-act="demo"]')) return startDemo();
   const runEl = e.target.closest('.run'); if (!runEl) return;
   const run = chat.runs[runEl.dataset.i], target = run.meta.targets.includes(run.tab) ? run.tab : run.meta.targets[0], out = run.outs[target];
   const tab = e.target.closest('[data-tab]');
