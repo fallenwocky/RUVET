@@ -141,6 +141,7 @@ test.describe('rough cost before a run', () => {
     await expect.poll(async () => (await estimate(page)).hi).toBeGreaterThan(short.hi);
     const long = await estimate(page);
     await page.click('#setBtn');
+    await page.click('#settings .adv summary'); // effort is under Advanced
     await page.selectOption('#f-effort', 'high');
     await page.click('#saveBtn');
     await expect.poll(async () => (await estimate(page)).hi).toBeGreaterThan(long.hi);

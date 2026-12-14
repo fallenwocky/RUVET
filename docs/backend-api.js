@@ -150,6 +150,8 @@ window.RUVET_START({
   canTestKey: (v) => provider(v) === 'anthropic',
   async testKey(cfg) {
     if (!cfg.apiKey) throw new Error('Enter your Anthropic API key first.');
+    // The SDK loads only when Claude is used, so the free modes never download it; load it here too.
+    try { await sdk(); } catch { throw new Error('Could not load the Claude client. Check your internet connection and reload.'); }
     const client = new Anthropic({ apiKey: cfg.apiKey, dangerouslyAllowBrowser: true, maxRetries: 0 });
     const m = await client.models.retrieve(cfg.model);
     return { label: typeof m?.display_name === 'string' && m.display_name.trim() ? m.display_name.trim().slice(0, 60) : cfg.model };

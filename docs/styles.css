@@ -405,6 +405,8 @@ dialog .about { margin: 0 0 var(--s3); font-size: var(--fs-sm); color: var(--dim
 /* Narrow screens: the summary chips stay on one line and fade out, so the send button stays on screen with the options open. */
 @media (max-width: 480px) {
   .optsum > span { flex-wrap: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  /* The cost line steps aside while the options are open, so Send stays on screen; it comes back when they close. */
+  #opts:not([hidden]) + #costEst { display: none; }
 }
 /* Touch screens: every control is at least 44px on its short side, and text fields are 16px so iOS does not zoom. */
 @media (pointer: coarse) {
