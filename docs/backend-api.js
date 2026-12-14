@@ -16,6 +16,14 @@ const sdk = () => (sdkAsk ??= import('./vendor/anthropic.js').then((m) => (Anthr
 const FALLBACK_MODELS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2']);
 const prompts = new Map();
 
+// List prices in US dollars per million tokens: [input, output, cache read]. A cache write costs 1.25 × input.
+// Used only for the rough estimate shown before a run; the API's own usage figures stay the record.
+// Checked on 2026-12-13. Haiku 5.5's cache-read price is taken as 0.1 × input, as for the other models.
+const PRICES = {
+  'claude-opus-5-5': [4, 20, 0.2], 'claude-sonnet-5-5': [2, 10, 0.1],
+  'claude-haiku-5-5': [0.1, 0.5, 0.01], 'claude-fable-5-2': [8, 40, 0.2],
+};
+
 // The recorded demo (demo.js): before a key is entered, the example idea plays back recorded replies, with no Claude
 // call. It lasts for the browser tab; opening the app with ?demo starts it too, so a link can go straight to it.
 const DEMO_FLAG = 'ruvet.demo';
@@ -130,6 +138,23 @@ window.RUVET_START({
   async saveFile(name, text) {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  },
+  // Prices for the selected model, or null when the app should show no estimate (a free provider, no key yet, unknown model).
+  price(cfg) {
+    const p = provider(cfg) === 'anthropic' && cfg.apiKey ? PRICES[cfg.model] : null;
+    if (!p) return null;
+    const label = (this.fields.find((f) => f.id === 'model')?.options.find(([v]) => v === cfg.model)?.[1] ?? cfg.model).replace(/\s*\(.*\)$/, '');
+    return { label, in: p[0], out: p[1], cacheRead: p[2], cacheWrite: p[0] * 1.25 };
+  },
+  // The cheapest possible check of a key: the Models API looks up the selected model. It uses no tokens, so it costs nothing.
+  canTestKey: (v) => provider(v) === 'anthropic',
+  async testKey(cfg) {
+    if (!cfg.apiKey) throw new Error('Enter your Anthropic API key first.');
+    // The SDK loads only when Claude is used, so the free modes never download it; load it here too.
+    try { await sdk(); } catch { throw new Error('Could not load the Claude client. Check your internet connection and reload.'); }
+    const client = new Anthropic({ apiKey: cfg.apiKey, dangerouslyAllowBrowser: true, maxRetries: 0 });
+    const m = await client.models.retrieve(cfg.model);
+    return { label: typeof m?.display_name === 'string' && m.display_name.trim() ? m.display_name.trim().slice(0, 60) : cfg.model };
   },
   needs(cfg) {
     const p = provider(cfg);

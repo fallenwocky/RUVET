@@ -80,7 +80,7 @@ To run your own copy, publish `artifact/ruvet.html` as a Claude artifact that de
 1. On GitHub, open *Settings → Pages*.
 2. Under *Build and deployment*, choose *Deploy from a branch*, then branch `main` and folder `/docs`, and press *Save*.
 3. After a minute the site is at `https://<user>.github.io/RUVET/`. Every push to `main` updates it.
-4. Open it and pick what writes the prompts on the first screen: *Claude API* (enter an Anthropic API key in Settings; it stays in that browser and is sent only to `api.anthropic.com`), *Local model* or *Offline* (see [Run free](#run-free)).
+4. Open it and pick what writes the prompts on the first screen: *Claude API* (enter an Anthropic API key in Settings; it stays in that browser and is sent only to `api.anthropic.com`), *Local model* or *Offline* (see [Run free](#run-free)). With Claude, *Test key* in Settings checks the key and the chosen model before the first run; the check uses no tokens, so it costs nothing.
 
 No key yet? Press *Watch a recorded run* on the first screen, or open the site with `?demo` at the end of the address: the first example plays on Illustrious and Flux from recorded replies, through the real lint and critic step, with no Claude call and no cost.
 
@@ -238,7 +238,7 @@ Prompt upsamplers such as [TIPO / DanTagGen](https://github.com/KohakuBlueleaf/z
 
 ## Cost and privacy
 
-- A full pipeline run is two model calls per target model (compile and critic); turn off *critic + auto-fix* to make it one. Render reviews and *Spark* are one call each. The web app shows the tokens each result used.
+- A full pipeline run is two model calls per target model (compile and critic); turn off *critic + auto-fix* to make it one. Render reviews and *Spark* are one call each. With Claude, before each run the web app shows a rough cost range for one send at the chosen model's list prices (from the size of what it would send and a typical reply length); a local model and offline mode cost nothing, so they show none. After a run it shows the tokens each result used.
 - Chats, library, kit, memory and settings stay in your browser. The web app sends your API key only to `api.anthropic.com`; backups never include it. With a local model, requests go only to the address you set, and an optional local key only there. Its security policy lets the page load scripts only from its own site and talk only to that site, `api.anthropic.com` and your own computer (`localhost`, `127.0.0.1`), and its fonts are served from the site too. Offline mode sends nothing. The artifact version uses the viewer's own Claude account and stores nothing outside their browser.
 
 ## Development

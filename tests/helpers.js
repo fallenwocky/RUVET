@@ -58,12 +58,31 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 
 // `override(system, user, n)` may replace a reply: a string, or { status, message } for an HTTP error,
 // { network: true } for a failed connection, { stop, text } for a refusal / max_tokens, { delay } to stall first.
-// The web app (docs/) with the Claude API mocked. `calls` records every request.
-async function openWeb(page, { key = true, override, url = '/' } = {}) {
-  const calls = [];
+// The Models API lookup that Test key makes: what api.anthropic.com/v1/models/{id} returns.
+const modelInfo = (id) => ({ type: 'model', id, display_name: { 'claude-opus-5-5': 'Claude Opus 5.5', 'claude-sonnet-5-5': 'Claude Sonnet 5.5', 'claude-haiku-5-5': 'Claude Haiku 5.5', 'claude-fable-5-2': 'Claude Fable 5.2' }[id] ?? id,
+  created_at: '2026-01-01T00:00:00Z', max_input_tokens: 1000000, max_tokens: 128000 });
+
+// The web app (docs/) with the Claude API mocked. `calls` records every Messages request, `lookups` every Models API lookup.
+// `models(id, key)` may replace a lookup's reply as `override` does: { status, message }, { network: true }, { delay }, or an object to return.
+async function openWeb(page, { key = true, override, models, url = '/' } = {}) {
+  const calls = [], lookups = [];
   await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
   await page.route('https://api.anthropic.com/**', async (r) => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    const path = new URL(r.request().url()).pathname;
+    if (r.request().method() === 'GET' && path.startsWith('/v1/models/')) {
+      // The vendored SDK sends the key as `Authorization: Bearer <key>` (older ones used x-api-key).
+      // headers() leaves out credential headers; allHeaders() has them all.
+      const headers = await r.request().allHeaders();
+      const apiKey = headers['x-api-key'] ?? headers.authorization?.replace(/^Bearer\s+/i, '');
+      const id = decodeURIComponent(path.slice('/v1/models/'.length));
+      lookups.push({ id, key: apiKey, headers });
+      let o = models?.(id, apiKey, lookups.length);
+      if (o?.delay) { await new Promise((res) => setTimeout(res, o.delay)); o = o.then; }
+      if (o?.network) return r.abort('failed').catch(() => {});
+      if (o?.status) return r.fulfill({ status: o.status, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify({ type: 'error', error: { type: 'api_error', message: o.message ?? 'mock error' } }) }).catch(() => {});
+      return r.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify(o ?? modelInfo(id)) }).catch(() => {});
+    }
     const body = JSON.parse(r.request().postData());
     const last = body.messages.at(-1).content;
     const user = typeof last === 'string' ? last : last.filter((c) => c.type === 'text').map((c) => c.text).join('');
@@ -79,7 +98,7 @@ async function openWeb(page, { key = true, override, url = '/' } = {}) {
   });
   if (key) await page.addInitScript(() => { if (!localStorage.getItem('ruvet.settings')) localStorage.setItem('ruvet.settings', JSON.stringify({ apiKey: 'sk-ant-test' })); });
   await page.goto(url);
-  return { kind: 'web', calls };
+  return { kind: 'web', calls, lookups };
 }
 
 // A model server on this computer, mocked: Ollama's /api/chat (NDJSON) or an OpenAI-compatible /v1/chat/completions

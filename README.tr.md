@@ -104,6 +104,8 @@ Düğümü promptla *CLIP Text Encode* arasına koyun. `positive` ve `negative` 
 
 ## Gizlilik
 
+Claude API seçiliyken Ayarlar'daki *Test key* düğmesi anahtarı ve seçili modeli ilk çalıştırmadan önce dener; bu deneme token harcamaz, ücretsizdir. Her çalıştırmadan önce, seçili modelin liste fiyatlarıyla bir gönderimin kabaca ne tutacağı da gösterilir. Yerel model ve çevrimdışı mod ücretsiz olduğu için bu satır onlarda görünmez.
+
 Sohbetler, kütüphane, hafıza ve ayarlar tarayıcında kalır. API anahtarı yalnızca `api.anthropic.com` adresine gönderilir ve yedeklere hiç girmez. Yerel modelde istekler yalnızca senin ayarladığın adrese gider; çevrimdışı mod hiçbir şey göndermez. Ayrıntılar [SECURITY.md](SECURITY.md) içinde.
 
 ## Geliştirme ve lisans
